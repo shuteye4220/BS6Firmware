@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Each CI build gets a higher version code, so a new APK installs over the old one.
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace 'io.github.shuteye4220.bs6probe'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.shuteye4220.bs6probe'
+        minSdk 29
+        targetSdk 34
+        versionCode buildNumber
+        versionName "0.1.${buildNumber}"
+    }
+
+    // A fixed, public key that is only for this probe, so every build has the same
+    // signature and updates install without uninstalling first. It protects nothing.
+    signingConfigs {
+        probe {
+            storeFile file('../probe-debug.keystore')
+            storePassword 'android'
+            keyAlias 'probe'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.probe
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}

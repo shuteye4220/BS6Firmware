@@ -1,0 +1,56 @@
+name: Build BS6 Probe
+
+on:
+  push:
+    paths:
+      - "probe/**"
+      - ".github/workflows/probe.yml"
+  workflow_dispatch:
+
+# Only one build publishes at a time, so the rolling release isn't raced.
+concurrency:
+  group: probe-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to publish the APK as a release
+    defaults:
+      run:
+        working-directory: probe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk bs6-probe.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bs6-probe
+          path: probe/bs6-probe.apk
+
+      # A fixed download link: .../releases/download/probe-latest/bs6-probe.apk
+      - name: Publish to the probe-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete probe-latest --yes --cleanup-tag || true
+          gh release create probe-latest bs6-probe.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "BS6 Probe (latest build)" \
+            --notes "Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}, run ${GITHUB_RUN_NUMBER}."
