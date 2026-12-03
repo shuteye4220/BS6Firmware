@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
-        android:text="Press Run probe. It only looks: it doesn't change any settings or call any HIMS functions."
+        android:text="Press Run probe, or a key test. They only look: they don't change any settings or call any HIMS functions."
         android:textSize="18sp" />
 
     <Button
@@ -32,6 +32,27 @@
         android:layout_height="wrap_content"
         android:enabled="false"
         android:text="Share report" />
+
+    <Button
+        android:id="@+id/keytest1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/keytest2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/keytest3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <CheckBox
+        android:id="@+id/speak"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Speak each key during key tests" />
 
     <ListView
         android:id="@+id/lines"

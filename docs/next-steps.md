@@ -28,7 +28,8 @@ Open question from [service-interfaces.md](service-interfaces.md): are
 `IHanBrailleInputService` and `IDotPadLineInterface` callable by a non‑system
 app, or signature/permission‑locked? Check each APK's `AndroidManifest.xml` for
 `android:exported`, `android:permission`, and `android:sharedUserId="…system"`,
-and whether the declaring app is platform‑signed. If reachable → a small Android
+and whether the declaring app is platform‑signed. The [BS6 Probe app](../probe/README.md)
+does this check on the device. If reachable → a small Android
 app could bridge the braille hardware to a Linux chroot. If signature‑locked
 (likely) → that bridge needs platform signing or root.
 

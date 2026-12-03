@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.ListView;
 import android.widget.TextView;
 import java.io.OutputStream;
@@ -19,7 +20,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Runs the probe and lets the user read, save and share the report. */
+/** Runs the probe or a key test and lets the user read, save and share the report. */
 public class MainActivity extends Activity {
   private TextView status;
   private Button run;
@@ -30,6 +31,9 @@ public class MainActivity extends Activity {
   // The saved copy of the current report, so sharing doesn't save it twice.
   private Uri savedUri;
   private String savedName;
+  // Start of the saved file's name: which kind of report is showing.
+  private String reportPrefix = "bs6-probe";
+  private boolean probing;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -50,9 +54,38 @@ public class MainActivity extends Activity {
           if (uri != null) setStatus("Saved to Downloads as " + savedName + ".");
         });
     share.setOnClickListener(v -> shareReport());
+
+    int[] keyTests = {R.id.keytest1, R.id.keytest2, R.id.keytest3};
+    for (int i = 0; i < keyTests.length; i++) {
+      int mode = i;
+      Button b = findViewById(keyTests[i]);
+      b.setText("Key test " + (i + 1) + ": " + KeyTestActivity.MODE_NAMES[i]);
+      b.setOnClickListener(v -> startActivity(KeyTestActivity.intent(this, mode)));
+    }
+    CheckBox speak = findViewById(R.id.speak);
+    speak.setChecked(
+        getSharedPreferences(KeyTestActivity.PREFS, MODE_PRIVATE)
+            .getBoolean(KeyTestActivity.PREF_SPEAK, true));
+    speak.setOnCheckedChangeListener(
+        (box, on) ->
+            getSharedPreferences(KeyTestActivity.PREFS, MODE_PRIVATE)
+                .edit()
+                .putBoolean(KeyTestActivity.PREF_SPEAK, on)
+                .apply());
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    List<String> keyLog = KeyTestActivity.takeLog();
+    if (keyLog != null) {
+      reportPrefix = "bs6-" + KeyTestActivity.takenMode();
+      showReport(keyLog, "Key test finished. Its log is in the list below. Save or share it to send it.");
+    }
   }
 
   private void runProbe() {
+    probing = true;
     run.setEnabled(false);
     save.setEnabled(false);
     share.setEnabled(false);
@@ -60,23 +93,29 @@ public class MainActivity extends Activity {
     new Thread(
             () -> {
               List<String> result = new Probe(this).run(step -> runOnUiThread(() -> setStatus("Probing: " + step)));
-              runOnUiThread(() -> showReport(result));
+              runOnUiThread(() -> probeDone(result, "Done. The summary is at the top of the list below. Save or share the report to send it."));
             },
             "probe")
         .start();
   }
 
-  private void showReport(List<String> result) {
+  private void probeDone(List<String> result, String message) {
+    probing = false;
+    reportPrefix = "bs6-probe";
+    showReport(result, message);
+  }
+
+  private void showReport(List<String> result, String message) {
     if (isDestroyed()) return;
     report.clear();
     report.addAll(result);
     savedUri = null;
     adapter.clear();
     adapter.addAll(result);
-    run.setEnabled(true);
+    run.setEnabled(!probing);
     save.setEnabled(true);
     share.setEnabled(true);
-    setStatus("Done. The summary is at the top of the list below. Save or share the report to send it.");
+    setStatus(message);
   }
 
   private void setStatus(String text) {
@@ -86,7 +125,7 @@ public class MainActivity extends Activity {
   private Uri saveReport() {
     if (savedUri != null) return savedUri;
     String name =
-        "bs6-probe-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".txt";
+        reportPrefix + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".txt";
     ContentResolver resolver = getContentResolver();
     ContentValues values = new ContentValues();
     values.put(MediaStore.Downloads.DISPLAY_NAME, name);
@@ -120,7 +159,7 @@ public class MainActivity extends Activity {
         new Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, "BS6 Probe report")
+            .putExtra(Intent.EXTRA_SUBJECT, "BS6 Probe report " + savedName)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     startActivity(Intent.createChooser(send, "Share report"));
   }

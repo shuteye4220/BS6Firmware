@@ -29,6 +29,7 @@ accessibility project (e.g. BRLTTY) would document a device.
 | [docs/dotpad-accessory.md](docs/dotpad-accessory.md) | The external Dot Inc. "DotPad" integration (USB‑serial) |
 | [docs/next-steps.md](docs/next-steps.md) | Open questions and the most promising paths forward |
 | [docs/gpl-request.md](docs/gpl-request.md) | Ready-to-send GPLv2 kernel-source request email |
+| [probe/](probe/README.md) | BS6 Probe: Android app that checks whether the HIMS services are reachable, and how keys reach apps |
 
 ## TL;DR
 

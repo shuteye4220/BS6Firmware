@@ -674,7 +674,7 @@ final class Probe {
     }
   }
 
-  private static String keyboardType(int type) {
+  static String keyboardType(int type) {
     switch (type) {
       case InputDevice.KEYBOARD_TYPE_ALPHABETIC:
         return "full keyboard";
@@ -685,7 +685,7 @@ final class Probe {
     }
   }
 
-  private static String sources(int sources) {
+  static String sources(int sources) {
     List<String> names = new ArrayList<>();
     if ((sources & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) names.add("keyboard");
     if ((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) names.add("d-pad");
@@ -719,7 +719,10 @@ final class Probe {
                 + id
                 + (enabledIds.contains(id) ? ": on" : ": off")
                 + ", "
-                + (info.getResolveInfo() == null ? "" : info.getResolveInfo().loadLabel(pm)));
+                + (info.getResolveInfo() == null ? "" : info.getResolveInfo().loadLabel(pm))
+                + ((info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0
+                    ? ", can intercept key presses"
+                    : ""));
       }
     }
     add("Enabled list as stored: " + (enabled == null ? "none" : enabled));
