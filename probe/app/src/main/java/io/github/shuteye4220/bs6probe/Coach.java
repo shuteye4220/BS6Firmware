@@ -69,24 +69,15 @@ final class Coach {
               new Prompt("the key just right of the space bar", "Key right of Space"),
               new Prompt("the left panning button, at the left end of the display", "Pan left"),
               new Prompt("the right panning button, at the right end of the display", "Pan right"),
-              new Prompt(MAY_LEAVE + "the first function key, F1", "F1"),
               new Prompt(MAY_LEAVE + "the second function key, F2", "F2"),
               new Prompt(MAY_LEAVE + "the third function key, F3, which is Tab", "F3 (Tab)"),
-              new Prompt(MAY_LEAVE + "the fourth function key, F4", "F4")));
+              new Prompt(MAY_LEAVE + "the fourth function key, F4", "F4"),
+              // F1 opens a BrailleSense menu, which ends key test 4, so it comes very last.
+              new Prompt(MAY_LEAVE + "the first function key, F1", "F1")));
 
-  // A shorter set for the raw braille listener, which must stay short.
-  static final List<Prompt> LISTENER_PROMPTS =
-      Collections.unmodifiableList(
-          Arrays.asList(
-              new Prompt("Space on its own", "Space"),
-              new Prompt("dot 1 on its own, the letter a", "dot 1 (a)"),
-              new Prompt("dot 8, Enter", "dot 8"),
-              new Prompt("dot 7, Backspace", "dot 7"),
-              new Prompt("Space with dot 1", "Space+1"),
-              new Prompt("Space with dot 4", "Space+4"),
-              new Prompt("all eight dots together", "dots 1-8"),
-              new Prompt("the first function key, F1", "F1"),
-              new Prompt("the left panning button", "Pan left")));
+  // The raw braille listener runs the full routine too, to see which keys it catches that never
+  // reach apps (Tab, the keys beside the space bar, the panning buttons).
+  static final List<Prompt> LISTENER_PROMPTS = KEY_PROMPTS;
 
   static final String GUIDE_INTRO =
       "Guided key test. I'll ask for one key or chord at a time. Press it once, then wait. If"

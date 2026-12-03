@@ -97,8 +97,8 @@ quickly ends the test.
 
 This is the only test that asks a HIMS service to change anything: it registers a key callback,
 so han_brailleinput sends key events to the probe as well. The callback answers "not handled", so
-the BrailleSense should carry on as normal. It is removed when the test ends, and after two and a
-half minutes at the latest; Android also drops it if the probe closes. If the keys behave oddly
+the BrailleSense should carry on as normal. It is removed when the test ends, and after five minutes
+at the latest; Android also drops it if the probe closes. If the keys behave oddly
 afterwards, restart the BrailleSense by holding the power button.
 
 ## Braille service test

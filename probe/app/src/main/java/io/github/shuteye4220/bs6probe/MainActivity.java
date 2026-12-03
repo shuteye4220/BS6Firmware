@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             "This asks the BrailleSense's braille input service to send its Perkins key events to"
                 + " this app as well, while a key test runs. That's the first time the probe asks a"
                 + " HIMS service to change anything.\n\n"
-                + "It switches itself off when the test ends, and after two and a half minutes at the"
+                + "It switches itself off when the test ends, and after five minutes at the"
                 + " latest. If the BrailleSense keys behave oddly afterwards, restart it by holding"
                 + " the power button.")
         .setPositiveButton("Start", (d, w) -> startActivity(

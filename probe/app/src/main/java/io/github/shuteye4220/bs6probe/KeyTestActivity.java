@@ -63,7 +63,7 @@ public class KeyTestActivity extends Activity
   static final String PREF_GUIDE = "guide";
   private static final int MAX_EVENTS = 3000;
   private static final long DOUBLE_BACK_MS = 1500;
-  private static final long LISTEN_MAX_MS = 150_000; // guided listener prompts take about 100 s
+  private static final long LISTEN_MAX_MS = 300_000; // the full guided routine takes about 4 min
   private static final long LISTEN_FREE_MS = 45_000; // listener without the guide
   private static final long AWAY_MAX_MS = 10 * 60_000; // leaving for longer ends the test
 
@@ -269,11 +269,31 @@ public class KeyTestActivity extends Activity
 
   private void onBrailleEvent(String event) {
     mark(stamp() + " braille listener " + event);
+    String brief = brailleBrief(event);
     if (coach != null && coach.isRunning()) {
-      coach.onEvent("a braille event");
+      coach.onEvent(brief);
     } else if (speakKeys) {
-      say("braille", "key");
+      say(brief, "key");
     }
+  }
+
+  // onResponse(type, keycode, "keycode meta scan"): the last number is the chord bitmask.
+  private static final java.util.regex.Pattern BRAILLE_EVENT =
+      java.util.regex.Pattern.compile("onResponse\\((-?\\d+), [^,]*, (?:\"[^\"]* (\\d+)\"|null)\\)");
+
+  /** A few words for the guide: the chord a listener event carries, or its type. */
+  private static String brailleBrief(String event) {
+    java.util.regex.Matcher m = BRAILLE_EVENT.matcher(event);
+    if (!m.find()) return "a braille event";
+    if (m.group(2) != null) {
+      try {
+        String chord = chordFromScan(Integer.parseInt(m.group(2)));
+        if (chord != null) return "braille " + spokenChord(chord);
+      } catch (NumberFormatException e) {
+        // Fall through.
+      }
+    }
+    return "a braille event of type " + m.group(1);
   }
 
   private String describe(KeyEvent e, String via) {
@@ -295,7 +315,11 @@ public class KeyTestActivity extends Activity
   static String chord(KeyEvent e) {
     // Only HIMS's injected events (the virtual keyboard) carry chords; real keys have real scan codes.
     if (e.getDeviceId() != KeyCharacterMap.VIRTUAL_KEYBOARD) return null;
-    int scan = e.getScanCode();
+    return chordFromScan(e.getScanCode());
+  }
+
+  /** The chord in a HIMS scan code, like "space+3-6", or null if it holds none. */
+  static String chordFromScan(int scan) {
     if (scan <= 0 || (scan & ~ALL_CHORD_BITS) != 0) return null;
     StringBuilder dots = new StringBuilder();
     for (int dot = 0; dot < CHORD_BITS.length; dot++) {
