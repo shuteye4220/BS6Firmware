@@ -47,7 +47,8 @@ import org.xmlpull.v1.XmlPullParser;
 /**
  * Collects what the BrailleSense exposes to an ordinary app. It only looks: it never starts a
  * service, opens a device node or calls a method on a HIMS interface. Binding to a service that is
- * already running and asking for its interface name is the furthest it goes.
+ * already running and asking for its interface name is the furthest it goes. (Calls are left to
+ * {@link HanServices}, behind their own buttons.)
  */
 final class Probe {
   interface Progress {
@@ -77,6 +78,8 @@ final class Probe {
   // Interfaces found in the HIMS apps (see docs/service-interfaces.md).
   private static final String[] KNOWN_INTERFACES = {
     "com.jawon.han.input.IHanBrailleInputService",
+    "com.jawon.han.output.IHanCellOutService",
+    "com.jawon.han.output.IHanLcdOutService",
     "com.selvashc.dotpad.IDotPadLineInterface",
     "com.selvashc.dotpad.IDotPadMathGraphInterface",
     "com.selvashc.dotpad.IDotPadMathFormulaInterface",
@@ -97,6 +100,8 @@ final class Probe {
   private final Map<String, List<String>> actionsByComponent = new LinkedHashMap<>();
   private final Map<String, String> bindResults = new LinkedHashMap<>();
   private final Map<String, String> connectedInterfaces = new LinkedHashMap<>();
+  // System services (ServiceManager) this app got a handle to: name -> interface.
+  private final Map<String, String> systemInterfaces = new LinkedHashMap<>();
   private int platformSigned;
   private int servicesTotal;
   private int servicesExported;
@@ -362,7 +367,15 @@ final class Probe {
       add("  couldn't open its manifest: " + e);
       return;
     }
-    // The package's own APK isn't always the first asset path, so check which one it is.
+    // Without a cookie, Android looks through the asset paths from the last added, which is
+    // normally the package's own APK. Otherwise check each asset path in turn.
+    String firstError = null;
+    try (XmlResourceParser parser = assets.openXmlResourceParser("AndroidManifest.xml")) {
+      if (parseManifest(parser, packageName)) return;
+      firstError = "default lookup found another package's manifest";
+    } catch (Exception e) {
+      firstError = e.toString();
+    }
     for (int cookie = 1; cookie <= MANIFEST_COOKIES_TO_TRY; cookie++) {
       try (XmlResourceParser parser = assets.openXmlResourceParser(cookie, "AndroidManifest.xml")) {
         if (parseManifest(parser, packageName)) return;
@@ -370,7 +383,7 @@ final class Probe {
         // No asset path with this cookie, or not this package's manifest: try the next.
       }
     }
-    add("  couldn't read the intent actions in its manifest");
+    add("  couldn't read the intent actions in its manifest (" + firstError + ")");
   }
 
   private boolean parseManifest(XmlResourceParser parser, String packageName) throws Exception {
@@ -540,6 +553,7 @@ final class Probe {
           IBinder binder =
               (IBinder) serviceManager.getMethod("checkService", String.class).invoke(null, name);
           descriptor = binder == null ? "not available to this app" : binder.getInterfaceDescriptor();
+          if (binder != null && descriptor != null) systemInterfaces.put(name, descriptor);
         } catch (Exception e) {
           descriptor = "couldn't ask: " + rootCause(e);
         }
@@ -777,12 +791,23 @@ final class Probe {
       for (Map.Entry<String, String> entry : connectedInterfaces.entrySet()) {
         if (entry.getValue().equals(known)) hosts.add(entry.getKey() + " (connected)");
       }
+      for (Map.Entry<String, String> entry : systemInterfaces.entrySet()) {
+        if (entry.getValue().equals(known)) hosts.add("system service " + entry.getKey() + " (handle obtained)");
+      }
       lines.add(
           shortName(known)
               + ": "
               + (hosts.isEmpty() ? "not found by name" : String.join(", ", new LinkedHashSet<>(hosts))));
     }
 
+    if (!systemInterfaces.isEmpty()) {
+      lines.add(
+          "System services this app got a handle to (Android allowed the lookup; whether each one"
+              + " accepts calls is what the Braille service test checks):");
+      for (Map.Entry<String, String> entry : systemInterfaces.entrySet()) {
+        lines.add("  " + entry.getKey() + ": " + entry.getValue());
+      }
+    }
     if (connectedInterfaces.isEmpty()) {
       lines.add(
           "Verdict: no HIMS service answered an ordinary app. Look at the connection results below:"

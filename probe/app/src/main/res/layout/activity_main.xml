@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
-        android:text="Press Run probe, or a key test. They only look: they don't change any settings or call any HIMS functions."
+        android:text="Run probe and the key tests only look. The braille service test calls only read-only functions. Key test 4 asks before it does anything."
         android:textSize="18sp" />
 
     <Button
@@ -48,11 +48,28 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <Button
+        android:id="@+id/keytest4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <CheckBox
+        android:id="@+id/guide"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Guide me through key tests with spoken prompts" />
+
     <CheckBox
         android:id="@+id/speak"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Speak each key during key tests" />
+        android:text="Speak each key during key tests without the guide" />
+
+    <Button
+        android:id="@+id/servicetest"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Braille service test (read-only calls)" />
 
     <ListView
         android:id="@+id/lines"

@@ -1,6 +1,7 @@
 package io.github.shuteye4220.bs6probe;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -26,6 +27,7 @@ public class MainActivity extends Activity {
   private Button run;
   private Button save;
   private Button share;
+  private Button services;
   private ArrayAdapter<String> adapter;
   private final List<String> report = new ArrayList<>();
   // The saved copy of the current report, so sharing doesn't save it twice.
@@ -55,38 +57,84 @@ public class MainActivity extends Activity {
         });
     share.setOnClickListener(v -> shareReport());
 
-    int[] keyTests = {R.id.keytest1, R.id.keytest2, R.id.keytest3};
+    int[] keyTests = {R.id.keytest1, R.id.keytest2, R.id.keytest3, R.id.keytest4};
     for (int i = 0; i < keyTests.length; i++) {
       int mode = i;
       Button b = findViewById(keyTests[i]);
-      b.setText("Key test " + (i + 1) + ": " + KeyTestActivity.MODE_NAMES[i]);
-      b.setOnClickListener(v -> startActivity(KeyTestActivity.intent(this, mode)));
+      b.setText("Key test " + (i + 1) + ": " + KeyTestActivity.MODE_NAMES[i]
+          + (mode == KeyTestActivity.MODE_LISTENER ? " (asks first)" : ""));
+      b.setOnClickListener(
+          v -> {
+            if (mode == KeyTestActivity.MODE_LISTENER) confirmListener();
+            else startActivity(KeyTestActivity.intent(this, mode));
+          });
     }
-    CheckBox speak = findViewById(R.id.speak);
-    speak.setChecked(
-        getSharedPreferences(KeyTestActivity.PREFS, MODE_PRIVATE)
-            .getBoolean(KeyTestActivity.PREF_SPEAK, true));
-    speak.setOnCheckedChangeListener(
-        (box, on) ->
-            getSharedPreferences(KeyTestActivity.PREFS, MODE_PRIVATE)
-                .edit()
-                .putBoolean(KeyTestActivity.PREF_SPEAK, on)
-                .apply());
+    bindPreference(R.id.guide, KeyTestActivity.PREF_GUIDE);
+    bindPreference(R.id.speak, KeyTestActivity.PREF_SPEAK);
+    services = findViewById(R.id.servicetest);
+    services.setOnClickListener(v -> runServiceTest());
+  }
+
+  private void bindPreference(int id, String key) {
+    CheckBox box = findViewById(id);
+    android.content.SharedPreferences prefs =
+        getSharedPreferences(KeyTestActivity.PREFS, MODE_PRIVATE);
+    box.setChecked(prefs.getBoolean(key, true));
+    box.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(key, on).apply());
+  }
+
+  /** The listener changes what the input service does, so say what may happen first. */
+  private void confirmListener() {
+    new AlertDialog.Builder(this)
+        .setTitle("Raw braille key listener")
+        .setMessage(
+            "This asks the BrailleSense's braille input service to send its Perkins key events to"
+                + " this app as well, while a key test runs. That's the first time the probe asks a"
+                + " HIMS service to change anything.\n\n"
+                + "It switches itself off when the test ends, and after two and a half minutes at the"
+                + " latest. If the BrailleSense keys behave oddly afterwards, restart it by holding"
+                + " the power button.")
+        .setPositiveButton("Start", (d, w) -> startActivity(
+            KeyTestActivity.intent(this, KeyTestActivity.MODE_LISTENER)))
+        .setNegativeButton("Cancel", null)
+        .show();
+  }
+
+  private void runServiceTest() {
+    if (probing) return;
+    probing = true;
+    run.setEnabled(false);
+    services.setEnabled(false);
+    setStatus("Testing the braille services…");
+    new Thread(
+            () -> {
+              List<String> result = HanServices.report(getApplicationContext());
+              runOnUiThread(
+                  () -> {
+                    probing = false;
+                    reportPrefix = "bs6-services";
+                    showReport(result, "Braille service test done. The summary is at the top.");
+                  });
+            },
+            "service-test")
+        .start();
   }
 
   @Override
   protected void onResume() {
     super.onResume();
-    List<String> keyLog = KeyTestActivity.takeLog();
+    List<String> keyLog = Results.take();
     if (keyLog != null) {
-      reportPrefix = "bs6-" + KeyTestActivity.takenMode();
-      showReport(keyLog, "Key test finished. Its log is in the list below. Save or share it to send it.");
+      reportPrefix = Results.name();
+      showReport(keyLog, "Key test finished. Its log is in the list below.");
     }
   }
 
   private void runProbe() {
+    if (probing) return;
     probing = true;
     run.setEnabled(false);
+    services.setEnabled(false);
     save.setEnabled(false);
     share.setEnabled(false);
     setStatus("Probing…");
@@ -113,9 +161,13 @@ public class MainActivity extends Activity {
     adapter.clear();
     adapter.addAll(result);
     run.setEnabled(!probing);
+    services.setEnabled(!probing);
     save.setEnabled(true);
     share.setEnabled(true);
-    setStatus(message);
+    // Save straight away, so no report is lost when the next one replaces it on screen.
+    Uri uri = saveReport();
+    if (uri != null) setStatus(message + " Saved to Downloads as " + savedName + ".");
+    // Otherwise saveReport has already said why it couldn't save.
   }
 
   private void setStatus(String text) {

@@ -35,36 +35,70 @@ summary is at the top of the report.
 
 The key tests answer a second question: **how do the BrailleSense keys reach an ordinary app?**
 That decides whether audio games (for example in VoxDeck) can be played with the Perkins keyboard.
+The probe found that the Perkins keyboard isn't an Android input device, so its keys reach apps
+only as HIMS converts them.
 
 Each test opens a key test area that catches every key press and keyboard action and logs it.
-With **Speak each key during key tests** on, each key that arrives is spoken with text-to-speech,
-so you hear straight away which presses got through. Press **Back twice quickly** to finish; the
-log appears in the list like a probe report, ready to save or share. Home also ends a test.
-
-Apps ask for keys in three ways, and the BrailleSense may treat each differently:
+Apps ask for keys in different ways, and the BrailleSense may treat each differently:
 
 1. **Plain keys, no keyboard connection**: like a view that only handles key events.
 2. **Raw keyboard connection (TYPE_NULL)**: what many game and terminal views ask for; keyboards
    are expected to send key events rather than text.
 3. **Text keyboard connection**: like a text field. Shows whether chords arrive as typed text.
+4. **Raw braille key listener**: plain keys, plus a key callback registered with
+   `han_brailleinput`, so the raw Perkins events show beside the Android keys they turn into.
+   It asks before starting; see below.
 
-A suggested routine for each test, first with the HIMS screen reader and then with Backtalk:
+### Spoken guide
 
-- Space with dot 1, 4, 3 and 6 on their own (the usual notetaker arrows)
-- Space, Enter, and Backspace (dot 7)
-- Space with dots 1-2 (often Back) and any chord HIMS uses for Escape or Tab
-- A few letters and some 8-dot chords
-- The function keys and scroll keys
+With **Guide me through key tests with spoken prompts** on (the default), the test talks you
+through it: "3 of 24. Space with dot 1." Press that key or chord once and wait. The guide says what
+arrived ("Got dpad up") or "Nothing arrived", and moves on. If your BrailleSense doesn't have a key,
+just wait about seven seconds and it moves on. The test ends by itself; Home ends it early.
 
-Note what you press, in order. A press that doesn't show up in the log was kept by the screen
-reader, the keyboard or the system. The log's header says which accessibility services can
-intercept key presses and which keyboard is in use.
+The guide covers Space, Enter and Backspace, Space with dots 1, 4, 3 and 6, the common Space
+chords, letters, a number, F1 to F4 and the scroll keys. The log starts with a **Results** list:
+one line per prompt with what it produced, followed by every event in detail.
+
+With the guide off, each key that arrives is spoken (if **Speak each key** is on), and Back twice
+quickly ends the test.
+
+### The raw braille listener (key test 4)
+
+This is the only test that asks a HIMS service to change anything: it registers a key callback,
+so han_brailleinput sends key events to the probe as well. The callback answers "not handled", so
+the BrailleSense should carry on as normal. It is removed when the test ends, and after two and a
+half minutes at the latest; Android also drops it if the probe closes. If the keys behave oddly
+afterwards, restart the BrailleSense by holding the power button.
+
+## Braille service test
+
+The probe found that an ordinary app can look up the HIMS braille system services
+(`han_brailleinput`, `han_cellout`, `han_lcdout`, `han_beep`, `han_devicecontrol`, `han_network`).
+This test finds out whether they accept calls. For each one it:
+
+- loads the service's interface classes from a HIMS app that ships them, without running their
+  code, and lists every method with its exact number;
+- calls only methods that take nothing and whose names say they read something (get…, is…, has…,
+  and `checkUpgradeStatus` / `checkTTSStopFlag`), never one with a word like set, erase, update,
+  power, inject, lock, play or register anywhere in its name;
+- reports each answer, or **REFUSED** with the service's reason.
+
+Nothing is written to the braille cells or the LCD.
+
+## Reports
+
+Every report and key test log is saved to **Downloads** as soon as it appears (named
+`bs6-probe-…`, `bs6-services-…` or `bs6-keytest…`), so running another test never loses one.
+**Share report** sends the one on screen.
 
 ## What it never does
 
-The key tests swallow every key while they run, so no press does anything. The probe doesn't start services, call any method on a HIMS interface, open device nodes, change settings
-or use the network (it has no internet permission). Asking a connected service for its interface
-name is the furthest it goes.
+Run probe and key tests 1 to 3 only look. The probe doesn't start services, open device nodes,
+change settings or use the network (it has no internet permission); asking a connected service for
+its interface name is the furthest it goes. The key tests swallow every key while they run, so no
+press does anything. The braille service test calls only read-only methods, as above, and key test
+4 registers and removes one key callback after asking you.
 
 ## Signing
 
