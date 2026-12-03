@@ -233,6 +233,10 @@ final class HanServices {
     out.add("Interface classes from " + stub.fromPackage);
 
     Map<String, Integer> codes = transactionCodes(stub.cls);
+    if (codes.isEmpty()) {
+      out.add("Method numbers aren't stored in the app (stripped when HIMS built it), so they show"
+          + " as ?. Calls still work: the interface's own code knows them.");
+    }
     List<Method> methods = new ArrayList<>(Arrays.asList(iface.cls.getDeclaredMethods()));
     methods.sort(
         Comparator.comparingInt((Method m) -> codes.getOrDefault(m.getName(), Integer.MAX_VALUE))
@@ -347,7 +351,20 @@ final class HanServices {
       log.accept("Interface classes from " + stub.fromPackage + " and " + cbStub.fromPackage);
 
       Integer responseCode = transactionCodes(cbStub.cls).get("onResponse");
-      if (responseCode == null) throw new IllegalStateException("the callback has no onResponse");
+      if (responseCode == null) {
+        // HIMS's build strips the number constants out of its apps. AIDL numbers methods from
+        // FIRST_CALL_TRANSACTION in the order they're declared, so an interface's only method is
+        // always number 1.
+        Method[] declared = cbIface.cls.getDeclaredMethods();
+        if (declared.length != 1 || !declared[0].getName().equals("onResponse")) {
+          throw new IllegalStateException(
+              "the callback's method numbers aren't in the app, and it has "
+                  + declared.length + " methods, so onResponse's number can't be worked out");
+        }
+        responseCode = IBinder.FIRST_CALL_TRANSACTION;
+        log.accept("onResponse's number isn't stored in the app; it's the callback's only method,"
+            + " so it is number " + responseCode);
+      }
       String cbDescriptor = descriptorOf(cbStub.cls, cbIface.cls);
       log.accept("Callback " + cbDescriptor + ", onResponse is number " + responseCode);
 

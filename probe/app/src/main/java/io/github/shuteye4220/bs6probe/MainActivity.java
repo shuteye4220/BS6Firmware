@@ -168,6 +168,17 @@ public class MainActivity extends Activity {
     Uri uri = saveReport();
     if (uri != null) setStatus(message + " Saved to Downloads as " + savedName + ".");
     // Otherwise saveReport has already said why it couldn't save.
+    // The screen just changed under the screen reader, which can leave it acting on an outdated
+    // picture of it (a press on a button then did nothing until the user left and came back).
+    // Moving its focus to the status line makes it take a fresh look, and reads the status.
+    status.postDelayed(
+        () -> {
+          if (!isDestroyed()) {
+            status.performAccessibilityAction(
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+          }
+        },
+        500);
   }
 
   private void setStatus(String text) {

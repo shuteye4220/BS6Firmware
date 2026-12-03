@@ -69,7 +69,7 @@ so the listener is never left registered.)
 
 Each key's chord is decoded from HIMS's scan code, which holds one bit per key in keyboard order
 (7 3 2 1 Space 4 5 6 8), and the guide says it back ("Got dpad right, from space dots 6"). The
-bits for Space and dots 1, 2, 3, 4, 6, 7 and 8 are confirmed; dot 5 is guessed from the pattern.
+bits for Space and all eight dots are confirmed.
 
 ### What the BS6 mini does (firmware R04_20230912, HIMS screen reader on)
 
@@ -78,7 +78,10 @@ bits for Space and dots 1, 2, 3, 4, 6, 7 and 8 are confirmed; dot 5 is guessed f
   and numbers are their keys. This is what a game window needs.
 - **Without one (key test 1)**, the screen reader keeps the arrows for its own navigation and turns
   Enter into a click.
-- In both, Space+1-5 (e) and F4 arrive as Back from the system, F1 opens a BrailleSense menu, F2 is
+- **With a text keyboard connection (key test 3)**, which is what VoxDeck's on-screen keyboard
+  opens, the braille keyboard keeps the press of every letter, number and arrow: only Space
+  (typed as text), Enter and Backspace work, and the app sees just the key releases.
+- In all of them, Space+1-5 (e) and F4 arrive as Back from the system, F1 opens a BrailleSense menu, F2 is
   an unnamed key (scan 0x80000), and Space+1-2, 1-2-3, 4-5-6, 7-8, Space+7 and Space+8 don't reach
   the app. Tab (F3 or Space+4-5) doesn't either: the system seems to use it to move focus.
 

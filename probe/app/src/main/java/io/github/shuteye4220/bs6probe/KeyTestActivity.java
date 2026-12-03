@@ -68,8 +68,7 @@ public class KeyTestActivity extends Activity
   private static final long AWAY_MAX_MS = 10 * 60_000; // leaving for longer ends the test
 
   // How HIMS's injected key events carry the chord in their scan code, one bit per key, laid out
-  // like the keyboard: 7 3 2 1 Space 4 5 6 8. Seen on the BS6 mini: Space and dots 1 2 3 4 6 7
-  // 8. The bit for dot 5 follows the same pattern but is unconfirmed. F2 is 0x80000.
+  // like the keyboard: 7 3 2 1 Space 4 5 6 8, all confirmed on the BS6 mini. F2 is 0x80000.
   private static final int[] CHORD_BITS = {
     0x1000, 0x800, 0x400, 0x4000, 0x8000, 0x10000, 0x200, 0x20000,
   };
@@ -160,8 +159,7 @@ public class KeyTestActivity extends Activity
     }
     log.add("Current keyboard: "
         + Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD));
-    log.add("Chords are decoded from HIMS's scan codes. Dot 5 is decoded from a guessed pattern; a"
-        + " wrong guess shows as a chord that doesn't match what was pressed.");
+    log.add("Chords are decoded from HIMS's scan codes.");
     log.add("\"screen reader action\" lines are commands the screen reader sent to the test area"
         + " instead of a key, such as a click for Enter.");
     headerEnd = log.size();
