@@ -63,7 +63,7 @@ public class KeyTestActivity extends Activity
   static final String PREF_GUIDE = "guide";
   private static final int MAX_EVENTS = 3000;
   private static final long DOUBLE_BACK_MS = 1500;
-  private static final long LISTEN_MAX_MS = 300_000; // the full guided routine takes about 4 min
+  private static final long LISTEN_MAX_MS = 360_000; // the full guided routine takes about 5 min
   private static final long LISTEN_FREE_MS = 45_000; // listener without the guide
   private static final long AWAY_MAX_MS = 10 * 60_000; // leaving for longer ends the test
 
