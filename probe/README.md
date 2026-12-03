@@ -56,7 +56,9 @@ through it: "3 of 24. Space with dot 1." Press that key or chord once and wait. 
 arrived ("Got dpad up") or "Nothing arrived", and moves on. If your BrailleSense doesn't have a key,
 just wait about seven seconds and it moves on. The test ends by itself.
 
-The guide covers Space, Enter and Backspace, Space with dots 1, 4, 3 and 6, the common Space
+The guide covers Space, Enter and Backspace, Space with dots 1, 4, 3 and 6, three holds (Space
+with dot 4, the letter a, and Space, each held about two seconds, to see whether held keys repeat;
+each result says how many events came and over how long), the common Space
 chords, letters, a number, the keys either side of the space bar, the panning buttons at the
 ends of the display, and F1 to F4. The log starts with a **Results** list:
 one line per prompt with what it produced, followed by every event in detail.

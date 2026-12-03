@@ -2,6 +2,7 @@ package io.github.shuteye4220.bs6probe;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -51,6 +52,16 @@ final class Coach {
               new Prompt("Space with dot 4", "Space+4"),
               new Prompt("Space with dot 3", "Space+3"),
               new Prompt("Space with dot 6", "Space+6"),
+              // Holding: do keys repeat while held? Games that move while an arrow is held need it.
+              new Prompt(
+                  "Now a hold. Hold Space with dot 4 down for about two seconds, then let go",
+                  "Hold Space+4 (2 s)"),
+              new Prompt(
+                  "Hold dot 1, the letter a, down for about two seconds, then let go",
+                  "Hold a (2 s)"),
+              new Prompt(
+                  "Hold the space bar on its own down for about two seconds, then let go",
+                  "Hold Space (2 s)"),
               new Prompt("Space with dots 1 and 2", "Space+1-2"),
               new Prompt("Space with dots 1 and 5, the letter e", "Space+1-5 (e)"),
               new Prompt("Space with dots 4 and 5, which is Tab", "Space+4-5 (Tab)"),
@@ -97,6 +108,8 @@ final class Coach {
   private final Runnable advance = this::advance;
   private int index = -1;
   private int eventCount;
+  private long firstEventMs; // when the first counted event of this prompt arrived
+  private long lastEventMs;
   private String firstThing;
   private boolean finished;
   private boolean speaking; // the current prompt is still being spoken
@@ -123,6 +136,9 @@ final class Coach {
       if (brief != null) host.mark("(not counted: arrived before the prompt finished)");
       return;
     }
+    long now = SystemClock.uptimeMillis();
+    if (eventCount == 0) firstEventMs = now;
+    lastEventMs = now;
     eventCount++;
     if (firstThing == null && brief != null) firstThing = brief;
     handler.removeCallbacks(advance);
@@ -190,7 +206,16 @@ final class Coach {
     String result;
     String spoken;
     if (firstThing != null) {
-      result = firstThing + (eventCount > 2 ? " (" + eventCount + " events)" : "");
+      // How long events kept coming shows whether a held key repeats.
+      result =
+          firstThing
+              + (eventCount > 2
+                  ? String.format(
+                      java.util.Locale.ROOT,
+                      " (%d events over %.1f s)",
+                      eventCount,
+                      (lastEventMs - firstEventMs) / 1000.0)
+                  : "");
       spoken = "Got " + firstThing + ". ";
     } else if (eventCount > 0) {
       result = "only key releases or unreadable events (" + eventCount + ")";
