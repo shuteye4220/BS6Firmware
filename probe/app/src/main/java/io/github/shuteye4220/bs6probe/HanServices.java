@@ -7,6 +7,7 @@ import android.os.Binder;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.RemoteException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -413,7 +414,8 @@ final class HanServices {
     }
 
     @Override
-    protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+    protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
+        throws RemoteException {
       if (code == responseCode) {
         String event;
         try {
