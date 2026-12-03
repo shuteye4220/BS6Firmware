@@ -54,11 +54,26 @@ Apps ask for keys in different ways, and the BrailleSense may treat each differe
 With **Guide me through key tests with spoken prompts** on (the default), the test talks you
 through it: "3 of 24. Space with dot 1." Press that key or chord once and wait. The guide says what
 arrived ("Got dpad up") or "Nothing arrived", and moves on. If your BrailleSense doesn't have a key,
-just wait about seven seconds and it moves on. The test ends by itself; Home ends it early.
+just wait about seven seconds and it moves on. The test ends by itself.
 
 The guide covers Space, Enter and Backspace, Space with dots 1, 4, 3 and 6, the common Space
 chords, letters, a number, F1 to F4 and the scroll keys. The log starts with a **Results** list:
 one line per prompt with what it produced, followed by every event in detail.
+
+Presses made while a prompt is still being spoken aren't counted, so a late or repeated press
+can't shift the results onto the wrong prompt. Keys that may open a BrailleSense menu (F1 to F4)
+come last. If a key takes you out of the test, it pauses: come back with Escape or Back and it
+records that key as "left the test" and carries on. (Key test 4 is the exception: leaving ends it,
+so the listener is never left registered.)
+
+Each key's chord is decoded from HIMS's scan code, which holds one bit per key in keyboard order
+(7 3 2 1 Space 4 5 6 8), and the guide says it back ("Got dpad right, from space dots 6"). The
+bits for Space and dots 1, 2, 3, 6 and 7 are confirmed; 4, 5 and 8 are guessed from the pattern.
+
+The HIMS screen reader keeps some chords for itself, Enter among them, and acts on the focused
+item instead of passing a key. The test area accepts those actions and logs them as "screen
+reader action click" and so on, so a chord the screen reader turns into an action no longer looks
+like nothing.
 
 With the guide off, each key that arrives is spoken (if **Speak each key** is on), and Back twice
 quickly ends the test.

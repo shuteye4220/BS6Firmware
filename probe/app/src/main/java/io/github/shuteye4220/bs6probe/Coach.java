@@ -36,6 +36,10 @@ final class Coach {
     void onCoachFinished(List<String> results);
   }
 
+  private static final String MAY_LEAVE =
+      "This one may open a BrailleSense menu. If it does, come back with Escape or Back and the"
+          + " test carries on. Press ";
+
   // Every chord and key in the standard routine, roughly from most to least important for games.
   static final List<Prompt> KEY_PROMPTS =
       Collections.unmodifiableList(
@@ -58,12 +62,15 @@ final class Coach {
               new Prompt("the letter a, dot 1", "a (dot 1)"),
               new Prompt("the letter l, dots 1 2 3", "l (dots 1-2-3)"),
               new Prompt("the number 1, if your BrailleSense has a way to type it", "1"),
-              new Prompt("the first function key, F1", "F1"),
-              new Prompt("the second function key, F2", "F2"),
-              new Prompt("the third function key, F3", "F3"),
-              new Prompt("the fourth function key, F4", "F4"),
+              new Prompt("Space with dot 8", "Space+8"),
+              new Prompt("Space with dot 7", "Space+7"),
+              // Keys that may open a BrailleSense menu go last. Leaving pauses the test.
               new Prompt("the left scroll key", "Scroll left"),
-              new Prompt("the right scroll key", "Scroll right")));
+              new Prompt("the right scroll key", "Scroll right"),
+              new Prompt(MAY_LEAVE + "the first function key, F1", "F1"),
+              new Prompt(MAY_LEAVE + "the second function key, F2", "F2"),
+              new Prompt(MAY_LEAVE + "the third function key, F3", "F3"),
+              new Prompt(MAY_LEAVE + "the fourth function key, F4", "F4")));
 
   // A shorter set for the raw braille listener, which must stay short.
   static final List<Prompt> LISTENER_PROMPTS =
@@ -81,12 +88,14 @@ final class Coach {
 
   static final String GUIDE_INTRO =
       "Guided key test. I'll ask for one key or chord at a time. Press it once, then wait. If"
-          + " your BrailleSense doesn't have that key, just wait and I'll move on. Home ends the"
-          + " test early.";
+          + " your BrailleSense doesn't have that key, just wait and I'll move on. Wait for each"
+          + " prompt to finish before pressing: presses while I'm talking aren't counted. Home"
+          + " pauses the test; come back to carry on.";
 
   private static final long WAIT_MS = 7000; // after a prompt is spoken, with nothing pressed
   private static final long QUIET_MS = 1300; // after the last event, before moving on
   private static final long NO_SPEECH_START_MS = 2000; // stand-in for speaking time
+  private static final long SPEECH_MAX_MS = 20000; // in case the engine never says it's done
 
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Host host;
@@ -97,6 +106,8 @@ final class Coach {
   private int eventCount;
   private String firstThing;
   private boolean finished;
+  private boolean speaking; // the current prompt is still being spoken
+  private boolean paused; // the user left the test, for example by a key that opened a menu
 
   Coach(Host host, List<Prompt> prompts) {
     this.host = host;
@@ -113,7 +124,12 @@ final class Coach {
 
   /** Something arrived. brief is a few words to say back, or null for e.g. a key release. */
   void onEvent(String brief) {
-    if (!isRunning() || index >= prompts.size()) return;
+    if (!isRunning() || paused || index >= prompts.size()) return;
+    if (speaking) {
+      // Most likely a late or repeated press for the previous prompt: don't let it count here.
+      if (brief != null) host.mark("(not counted: arrived before the prompt finished)");
+      return;
+    }
     eventCount++;
     if (firstThing == null && brief != null) firstThing = brief;
     handler.removeCallbacks(advance);
@@ -122,7 +138,8 @@ final class Coach {
 
   /** The speech engine finished an utterance. */
   void onSpeechDone(String utteranceId) {
-    if (!isRunning() || !("prompt" + index).equals(utteranceId)) return;
+    if (!isRunning() || paused || !speaking || !("prompt" + index).equals(utteranceId)) return;
+    speaking = false;
     // Start the wait only once the prompt has been heard, unless a press already came.
     if (eventCount == 0) {
       handler.removeCallbacks(advance);
@@ -133,6 +150,23 @@ final class Coach {
   void stop() {
     finished = true;
     handler.removeCallbacksAndMessages(null);
+  }
+
+  /** The user left the test (a key opened something else, or Home). */
+  void pause() {
+    if (!isRunning() || paused) return;
+    paused = true;
+    handler.removeCallbacksAndMessages(null);
+  }
+
+  /** The user came back: the current prompt is recorded as having left, and the next starts. */
+  void resume() {
+    if (!isRunning() || !paused) return;
+    paused = false;
+    String what = firstThing == null ? "" : firstThing + ", then ";
+    results.add(prompts.get(index).label + ": " + what + "left the test (opened something else)");
+    host.mark("Result: " + what + "left the test (opened something else)");
+    next("Welcome back. That key took you out of the test. ");
   }
 
   private void next(String prefix) {
@@ -147,15 +181,19 @@ final class Coach {
     Prompt p = prompts.get(index);
     eventCount = 0;
     firstThing = null;
+    speaking = true;
     host.mark("-- Prompt " + (index + 1) + " of " + prompts.size() + ": " + p.label + " --");
     String id = "prompt" + index;
     if (!host.say(prefix + (index + 1) + " of " + prompts.size() + ". " + p.spoken + ".", id)) {
+      // No speech: give the user a moment, then start listening.
       handler.postDelayed(() -> onSpeechDone(id), NO_SPEECH_START_MS);
+    } else {
+      handler.postDelayed(() -> onSpeechDone(id), SPEECH_MAX_MS);
     }
   }
 
   private void advance() {
-    if (!isRunning()) return;
+    if (!isRunning() || paused) return;
     String result;
     String spoken;
     if (firstThing != null) {

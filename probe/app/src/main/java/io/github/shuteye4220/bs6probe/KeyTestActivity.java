@@ -15,10 +15,12 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import android.view.InputDevice;
+import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -63,6 +65,16 @@ public class KeyTestActivity extends Activity
   private static final long DOUBLE_BACK_MS = 1500;
   private static final long LISTEN_MAX_MS = 150_000; // guided listener prompts take about 100 s
   private static final long LISTEN_FREE_MS = 45_000; // listener without the guide
+  private static final long AWAY_MAX_MS = 10 * 60_000; // leaving for longer ends the test
+
+  // How HIMS's injected key events carry the chord in their scan code, one bit per key, laid out
+  // like the keyboard: 7 3 2 1 Space 4 5 6 8. Seen on the BS6 mini: Space, dots 1 2 3 6 7. The
+  // bits for dots 4, 5 and 8 follow the same pattern but are unconfirmed.
+  private static final int[] CHORD_BITS = {
+    0x1000, 0x800, 0x400, 0x4000, 0x8000, 0x10000, 0x200, 0x20000,
+  };
+  private static final int SPACE_BIT = 0x2000;
+  private static final int ALL_CHORD_BITS = 0x3FE00;
 
   private final List<String> log = new ArrayList<>();
   private final Handler main = new Handler(Looper.getMainLooper());
@@ -74,6 +86,7 @@ public class KeyTestActivity extends Activity
   private int headerEnd;
   private long lastBackUpMs;
   private boolean handedOver;
+  private long awaySince; // 0 while the test is on screen
   private TextToSpeech tts;
   private boolean ttsReady;
   private Coach coach;
@@ -145,6 +158,10 @@ public class KeyTestActivity extends Activity
     }
     log.add("Current keyboard: "
         + Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD));
+    log.add("Chords are decoded from HIMS's scan codes. Dots 4, 5 and 8 are decoded from a guessed"
+        + " pattern; a wrong guess shows as a chord that doesn't match what was pressed.");
+    log.add("\"screen reader action\" lines are commands the screen reader sent to the test area"
+        + " instead of a key, such as a click for Enter.");
     headerEnd = log.size();
     log.add("== Events: seconds from start, how it arrived, details ==");
   }
@@ -231,10 +248,12 @@ public class KeyTestActivity extends Activity
   void logKey(KeyEvent e, String via) {
     mark(describe(e, via));
     boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
+    String chord = chord(e);
+    String brief = keyName(e.getKeyCode()) + (chord == null ? "" : ", from " + spokenChord(chord));
     if (coach != null && coach.isRunning()) {
-      coach.onEvent(press ? keyName(e.getKeyCode()) : null);
+      coach.onEvent(press ? brief : null);
     } else if (press && speakKeys) {
-      say(keyName(e.getKeyCode()), "key");
+      say(brief, "key");
     }
   }
 
@@ -268,7 +287,86 @@ public class KeyTestActivity extends Activity
         "%s %s %s %s, scan %d, meta 0x%x, device %d %s, sources %s, repeat %d, flags 0x%x%s",
         stamp(), via, action, KeyEvent.keyCodeToString(e.getKeyCode()), e.getScanCode(),
         e.getMetaState(), e.getDeviceId(), dev == null ? "(none)" : dev.getName(),
-        Probe.sources(e.getSource()), e.getRepeatCount(), e.getFlags(), chText);
+        Probe.sources(e.getSource()), e.getRepeatCount(), e.getFlags(), chText)
+        + (chord(e) == null ? "" : ", chord " + chord(e));
+  }
+
+  /** The chord in a HIMS key event's scan code, like "space+3-6", or null if it holds none. */
+  static String chord(KeyEvent e) {
+    // Only HIMS's injected events (the virtual keyboard) carry chords; real keys have real scan codes.
+    if (e.getDeviceId() != KeyCharacterMap.VIRTUAL_KEYBOARD) return null;
+    int scan = e.getScanCode();
+    if (scan <= 0 || (scan & ~ALL_CHORD_BITS) != 0) return null;
+    StringBuilder dots = new StringBuilder();
+    for (int dot = 0; dot < CHORD_BITS.length; dot++) {
+      if ((scan & CHORD_BITS[dot]) != 0) {
+        if (dots.length() > 0) dots.append('-');
+        dots.append(dot + 1);
+      }
+    }
+    boolean space = (scan & SPACE_BIT) != 0;
+    if (dots.length() == 0) return space ? "space" : null;
+    return (space ? "space+" : "dots ") + dots;
+  }
+
+  /** "space+3-6" becomes "space dots 3 6", for speaking. */
+  private static String spokenChord(String chord) {
+    return chord.replace("space+", "space dots ").replace('-', ' ');
+  }
+
+  // Screen reader actions on the test area, by number.
+  private static String actionName(int action) {
+    switch (action) {
+      case AccessibilityNodeInfo.ACTION_FOCUS: return "focus";
+      case AccessibilityNodeInfo.ACTION_CLEAR_FOCUS: return "clear focus";
+      case AccessibilityNodeInfo.ACTION_SELECT: return "select";
+      case AccessibilityNodeInfo.ACTION_CLICK: return "click";
+      case AccessibilityNodeInfo.ACTION_LONG_CLICK: return "long click";
+      case AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS: return "accessibility focus";
+      case AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS: return "clear accessibility focus";
+      case AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY: return "next by granularity";
+      case AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY: return "previous by granularity";
+      case AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT: return "next element";
+      case AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT: return "previous element";
+      case AccessibilityNodeInfo.ACTION_SCROLL_FORWARD: return "scroll forward";
+      case AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD: return "scroll backward";
+      case AccessibilityNodeInfo.ACTION_COPY: return "copy";
+      case AccessibilityNodeInfo.ACTION_PASTE: return "paste";
+      case AccessibilityNodeInfo.ACTION_CUT: return "cut";
+      case AccessibilityNodeInfo.ACTION_SET_SELECTION: return "set selection";
+      case AccessibilityNodeInfo.ACTION_EXPAND: return "expand";
+      case AccessibilityNodeInfo.ACTION_COLLAPSE: return "collapse";
+      case AccessibilityNodeInfo.ACTION_DISMISS: return "dismiss";
+      case AccessibilityNodeInfo.ACTION_SET_TEXT: return "set text";
+      default: return "action " + action;
+    }
+  }
+
+  /** The screen reader acted on the test area instead of passing a key. */
+  void logAction(int action, Bundle args) {
+    String name = actionName(action);
+    String detail = "";
+    if (args != null && !args.isEmpty()) {
+      StringBuilder sb = new StringBuilder();
+      for (String key : args.keySet()) {
+        sb.append(sb.length() == 0 ? " (" : ", ").append(key.replace("ACTION_ARGUMENT_", ""))
+            .append('=').append(args.get(key));
+      }
+      detail = sb.append(')').toString();
+    }
+    mark(stamp() + " screen reader action " + name + detail);
+    // Focus moving onto the test area isn't a key: don't count it as an answer.
+    if (action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS
+        || action == AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS
+        || action == AccessibilityNodeInfo.ACTION_FOCUS) {
+      return;
+    }
+    String brief = "screen reader " + name;
+    if (coach != null && coach.isRunning()) {
+      coach.onEvent(brief);
+    } else if (speakKeys) {
+      say(brief, "key");
+    }
   }
 
   /** "DPAD UP" from KEYCODE_DPAD_UP, for speaking. */
@@ -362,11 +460,33 @@ public class KeyTestActivity extends Activity
   @Override
   protected void onStop() {
     super.onStop();
-    // Left with Home or the screen went off: keep what was logged and end the test.
-    if (!handedOver) {
-      mark(stamp() + " the test was left (Home or screen off), so it ended early");
-      handOver();
-      finish();
+    if (handedOver || isFinishing()) return;
+    if (mode == MODE_LISTENER) {
+      // Never leave the braille listener registered while the test isn't on screen.
+      mark(stamp() + " the test was left, so it ended and the listener was removed");
+      end();
+      return;
+    }
+    // A key opened something else, or Home: pause, and carry on when the user comes back.
+    awaySince = SystemClock.uptimeMillis();
+    mark(stamp() + " the test was left (a key opened something else, or Home); paused");
+    if (coach != null) coach.pause();
+  }
+
+  @Override
+  protected void onRestart() {
+    super.onRestart();
+    if (handedOver || awaySince == 0) return;
+    long away = SystemClock.uptimeMillis() - awaySince;
+    awaySince = 0;
+    mark(stamp() + String.format(Locale.ROOT, " back in the test after %.1f s", away / 1000.0));
+    if (away > AWAY_MAX_MS) {
+      mark("Away for more than ten minutes, so the test ended.");
+      end();
+    } else if (coach != null && coach.isRunning()) {
+      coach.resume();
+    } else {
+      say("Welcome back. The key test carries on.", "back");
     }
   }
 
@@ -397,6 +517,34 @@ public class KeyTestActivity extends Activity
     @Override
     public boolean onCheckIsTextEditor() {
       return mode == 1 || mode == 2;
+    }
+
+    // Offer the actions a screen reader sends for Enter, long press and scrolling, so the test
+    // area receives and logs them instead of the screen reader having nowhere to send them.
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+      super.onInitializeAccessibilityNodeInfo(info);
+      info.setClickable(true);
+      info.setLongClickable(true);
+      info.setScrollable(true);
+      info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
+      info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK);
+      info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+      info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, Bundle args) {
+      owner.logAction(action, args);
+      switch (action) {
+        case AccessibilityNodeInfo.ACTION_CLICK:
+        case AccessibilityNodeInfo.ACTION_LONG_CLICK:
+        case AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:
+        case AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:
+          return true; // logged; nothing else to do
+        default:
+          return super.performAccessibilityAction(action, args);
+      }
     }
 
     @Override
