@@ -53,7 +53,7 @@ final class Coach {
               new Prompt("Space with dot 6", "Space+6"),
               new Prompt("Space with dots 1 and 2", "Space+1-2"),
               new Prompt("Space with dots 1 and 5, the letter e", "Space+1-5 (e)"),
-              new Prompt("Space with dots 4 and 5", "Space+4-5"),
+              new Prompt("Space with dots 4 and 5, which is Tab", "Space+4-5 (Tab)"),
               new Prompt("Space with dots 1 2 3", "Space+1-2-3"),
               new Prompt("Space with dots 4 5 6", "Space+4-5-6"),
               new Prompt("Space with dots 1 3", "Space+1-3"),
@@ -65,11 +65,13 @@ final class Coach {
               new Prompt("Space with dot 8", "Space+8"),
               new Prompt("Space with dot 7", "Space+7"),
               // Keys that may open a BrailleSense menu go last. Leaving pauses the test.
-              new Prompt("the left scroll key", "Scroll left"),
-              new Prompt("the right scroll key", "Scroll right"),
+              new Prompt("the key just left of the space bar", "Key left of Space"),
+              new Prompt("the key just right of the space bar", "Key right of Space"),
+              new Prompt("the left panning button, at the left end of the display", "Pan left"),
+              new Prompt("the right panning button, at the right end of the display", "Pan right"),
               new Prompt(MAY_LEAVE + "the first function key, F1", "F1"),
               new Prompt(MAY_LEAVE + "the second function key, F2", "F2"),
-              new Prompt(MAY_LEAVE + "the third function key, F3", "F3"),
+              new Prompt(MAY_LEAVE + "the third function key, F3, which is Tab", "F3 (Tab)"),
               new Prompt(MAY_LEAVE + "the fourth function key, F4", "F4")));
 
   // A shorter set for the raw braille listener, which must stay short.
@@ -84,7 +86,7 @@ final class Coach {
               new Prompt("Space with dot 4", "Space+4"),
               new Prompt("all eight dots together", "dots 1-8"),
               new Prompt("the first function key, F1", "F1"),
-              new Prompt("the left scroll key", "Scroll left")));
+              new Prompt("the left panning button", "Pan left")));
 
   static final String GUIDE_INTRO =
       "Guided key test. I'll ask for one key or chord at a time. Press it once, then wait. If"

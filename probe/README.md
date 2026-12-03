@@ -57,7 +57,8 @@ arrived ("Got dpad up") or "Nothing arrived", and moves on. If your BrailleSense
 just wait about seven seconds and it moves on. The test ends by itself.
 
 The guide covers Space, Enter and Backspace, Space with dots 1, 4, 3 and 6, the common Space
-chords, letters, a number, F1 to F4 and the scroll keys. The log starts with a **Results** list:
+chords, letters, a number, the keys either side of the space bar, the panning buttons at the
+ends of the display, and F1 to F4. The log starts with a **Results** list:
 one line per prompt with what it produced, followed by every event in detail.
 
 Presses made while a prompt is still being spoken aren't counted, so a late or repeated press
@@ -78,8 +79,8 @@ bits for Space and dots 1, 2, 3, 4, 6, 7 and 8 are confirmed; dot 5 is guessed f
 - **Without one (key test 1)**, the screen reader keeps the arrows for its own navigation and turns
   Enter into a click.
 - In both, Space+1-5 (e) and F4 arrive as Back from the system, F1 opens a BrailleSense menu, F2 is
-  an unnamed key (scan 0x80000), and Space+1-2, 4-5, 1-2-3, 4-5-6, 7-8, Space+7, Space+8, F3 and
-  the scroll keys don't reach the app.
+  an unnamed key (scan 0x80000), and Space+1-2, 1-2-3, 4-5-6, 7-8, Space+7 and Space+8 don't reach
+  the app. Tab (F3 or Space+4-5) doesn't either: the system seems to use it to move focus.
 
 The HIMS screen reader keeps some chords for itself, Enter among them, and acts on the focused
 item instead of passing a key. The test area accepts those actions and logs them as "screen
