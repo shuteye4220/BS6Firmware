@@ -85,29 +85,83 @@ final class HanServices {
     return (IBinder) sm.getMethod("checkService", String.class).invoke(null, name);
   }
 
-  /** A class found in a HIMS app, and which app it came from. */
-  static final class Found {
-    final Class<?> cls;
+  /** A usable copy of an AIDL interface: its methods, and a way to wrap a binder in it. */
+  static final class Aidl {
+    final Class<?> iface;
+    final Method wrap; // static (IBinder) -> iface, normally Stub.asInterface
     final String fromPackage;
 
-    Found(Class<?> cls, String fromPackage) {
-      this.cls = cls;
+    Aidl(Class<?> iface, Method wrap, String fromPackage) {
+      this.iface = iface;
+      this.wrap = wrap;
       this.fromPackage = fromPackage;
+    }
+
+    Object wrap(IBinder binder) throws ReflectiveOperationException {
+      return wrap.invoke(null, binder);
     }
   }
 
-  /** Finds className in a HIMS app without initializing it. */
-  static Found load(Context context, String className) throws ClassNotFoundException {
+  /**
+   * Finds a complete copy of an AIDL interface in the HIMS apps. HIMS's build strips what each
+   * app doesn't use, so some apps carry an empty interface or a Stub without asInterface; those
+   * are skipped and listed in notes, and the search goes on to the next app.
+   */
+  static Aidl findAidl(Context context, String descriptor, List<String> notes) {
     for (String pkg : candidatePackages(context)) {
       ClassLoader loader = loaderFor(context, pkg);
       if (loader == null) continue;
+      Class<?> iface;
       try {
-        return new Found(Class.forName(className, false, loader), pkg);
+        iface = Class.forName(descriptor, false, loader);
       } catch (ClassNotFoundException | LinkageError e) {
-        // Not in this app: try the next.
+        continue;
+      }
+      int methods;
+      Method wrap = null;
+      try {
+        methods = iface.getDeclaredMethods().length;
+        Class<?> stub = Class.forName(descriptor + "$Stub", false, loader);
+        wrap = binderWrapper(stub, iface);
+      } catch (ClassNotFoundException | LinkageError e) {
+        methods = safeMethodCount(iface);
+      }
+      if (methods > 0 && wrap != null) {
+        notes.add(pkg + ": complete copy, " + methods + " methods");
+        return new Aidl(iface, wrap, pkg);
+      }
+      notes.add(pkg + ": stripped copy (" + methods + " methods"
+          + (wrap == null ? ", no way to wrap a connection" : "") + "), skipped");
+    }
+    return null;
+  }
+
+  private static int safeMethodCount(Class<?> c) {
+    try {
+      return c.getDeclaredMethods().length;
+    } catch (LinkageError e) {
+      return 0;
+    }
+  }
+
+  /** The Stub's static method that wraps a binder, whatever the build renamed it to. */
+  private static Method binderWrapper(Class<?> stub, Class<?> iface) {
+    try {
+      Method m = stub.getMethod("asInterface", IBinder.class);
+      if (Modifier.isStatic(m.getModifiers())) return m;
+    } catch (NoSuchMethodException e) {
+      // Renamed or removed: look for it by shape.
+    }
+    for (Method m : stub.getDeclaredMethods()) {
+      if (Modifier.isStatic(m.getModifiers())
+          && m.getParameterCount() == 1
+          && m.getParameterTypes()[0] == IBinder.class
+          && iface.isAssignableFrom(m.getReturnType())) {
+        m.setAccessible(true);
+        return m;
       }
     }
-    throw new ClassNotFoundException(className + " isn't in any HIMS app");
+    return null;
   }
 
   private static List<String> candidatePackages(Context context) {
@@ -221,25 +275,33 @@ final class HanServices {
     }
     out.add("Interface " + descriptor + ", answers: " + binder.pingBinder());
 
-    Found iface;
-    Found stub;
-    try {
-      iface = load(context, descriptor);
-      stub = load(context, descriptor + "$Stub");
-    } catch (ClassNotFoundException e) {
-      out.add("Its interface classes weren't found in any HIMS app, so its methods can't be named.");
-      return "reachable; interface classes not found";
+    List<String> notes = new ArrayList<>();
+    Aidl aidl = findAidl(context, descriptor, notes);
+    if (!notes.isEmpty()) {
+      out.add("Copies of its interface in HIMS apps:");
+      for (String note : notes) out.add("  " + note);
     }
-    out.add("Interface classes from " + stub.fromPackage);
-
-    Map<String, Integer> codes = transactionCodes(stub.cls);
+    if (aidl == null) {
+      out.add(notes.isEmpty()
+          ? "Its interface classes weren't found in any HIMS app, so its methods can't be named."
+          : "No HIMS app has a complete copy, so its methods can't be named or called.");
+      return notes.isEmpty() ? "reachable; interface not found" : "reachable; only stripped copies";
+    }
+    out.add("Using the copy from " + aidl.fromPackage);
+    Map<String, Integer> codes = new HashMap<>();
+    try {
+      codes = transactionCodes(Class.forName(descriptor + "$Stub", false, aidl.iface.getClassLoader()));
+    } catch (ClassNotFoundException | LinkageError e) {
+      // No numbers then.
+    }
     if (codes.isEmpty()) {
       out.add("Method numbers aren't stored in the app (stripped when HIMS built it), so they show"
           + " as ?. Calls still work: the interface's own code knows them.");
     }
-    List<Method> methods = new ArrayList<>(Arrays.asList(iface.cls.getDeclaredMethods()));
+    Map<String, Integer> finalCodes = codes;
+    List<Method> methods = new ArrayList<>(Arrays.asList(aidl.iface.getDeclaredMethods()));
     methods.sort(
-        Comparator.comparingInt((Method m) -> codes.getOrDefault(m.getName(), Integer.MAX_VALUE))
+        Comparator.comparingInt((Method m) -> finalCodes.getOrDefault(m.getName(), Integer.MAX_VALUE))
             .thenComparing(Method::getName));
     out.add("Methods, with their numbers:");
     for (Method m : methods) {
@@ -249,7 +311,7 @@ final class HanServices {
 
     Object proxy;
     try {
-      proxy = stub.cls.getMethod("asInterface", IBinder.class).invoke(null, binder);
+      proxy = aidl.wrap(binder);
     } catch (Exception e) {
       out.add("Couldn't make a caller for it: " + rootCause(e));
       return "reachable; no caller";
@@ -344,35 +406,48 @@ final class HanServices {
       IBinder binder = service(INPUT_SERVICE);
       if (binder == null) throw new IllegalStateException(INPUT_SERVICE + " isn't available");
       String descriptor = binder.getInterfaceDescriptor();
-      Found iface = load(context, descriptor);
-      Found stub = load(context, descriptor + "$Stub");
-      Found cbIface = load(context, CALLBACK);
-      Found cbStub = load(context, CALLBACK + "$Stub");
-      log.accept("Interface classes from " + stub.fromPackage + " and " + cbStub.fromPackage);
+      List<String> notes = new ArrayList<>();
+      Aidl aidl = findAidl(context, descriptor, notes);
+      for (String note : notes) log.accept("  " + note);
+      if (aidl == null) throw new IllegalStateException("no HIMS app has a complete copy of " + descriptor);
+      log.accept("Using the input service interface from " + aidl.fromPackage);
 
-      Integer responseCode = transactionCodes(cbStub.cls).get("onResponse");
+      Method registerMethod = oneArgMethod(aidl.iface, "registerCallback");
+      Method unregisterMethod = oneArgMethod(aidl.iface, "unregisterCallback");
+      if (registerMethod == null || unregisterMethod == null) {
+        throw new IllegalStateException("that copy has no registerCallback and unregisterCallback");
+      }
+      // The callback type registerCallback takes, from the same app, so the types match.
+      Class<?> cbIface = registerMethod.getParameterTypes()[0];
+
+      // HIMS's build strips AIDL's method-number constants. AIDL numbers methods from
+      // FIRST_CALL_TRANSACTION in declaration order, and the callback's only method is
+      // onResponse(int, int, String) (docs/service-interfaces.md), so it is number 1.
+      Integer responseCode = null;
+      Class<?> cbStub = null;
+      try {
+        cbStub = Class.forName(cbIface.getName() + "$Stub", false, cbIface.getClassLoader());
+        responseCode = transactionCodes(cbStub).get("onResponse");
+      } catch (ClassNotFoundException | LinkageError e) {
+        // Use the number from the docs.
+      }
       if (responseCode == null) {
-        // HIMS's build strips the number constants out of its apps. AIDL numbers methods from
-        // FIRST_CALL_TRANSACTION in the order they're declared, so an interface's only method is
-        // always number 1.
-        Method[] declared = cbIface.cls.getDeclaredMethods();
-        if (declared.length != 1 || !declared[0].getName().equals("onResponse")) {
-          throw new IllegalStateException(
-              "the callback's method numbers aren't in the app, and it has "
-                  + declared.length + " methods, so onResponse's number can't be worked out");
+        Method[] declared = cbIface.getDeclaredMethods();
+        if (declared.length > 1) {
+          throw new IllegalStateException("the callback has " + declared.length
+              + " methods and no stored numbers, so onResponse's number can't be worked out");
         }
         responseCode = IBinder.FIRST_CALL_TRANSACTION;
-        log.accept("onResponse's number isn't stored in the app; it's the callback's only method,"
-            + " so it is number " + responseCode);
+        log.accept("onResponse is the callback's only method, so it is number " + responseCode);
       }
-      String cbDescriptor = descriptorOf(cbStub.cls, cbIface.cls);
+      String cbDescriptor = cbStub == null ? cbIface.getName() : descriptorOf(cbStub, cbIface);
       log.accept("Callback " + cbDescriptor + ", onResponse is number " + responseCode);
 
       RawCallback raw = new RawCallback(cbDescriptor, responseCode, main, onEvent);
-      Object callback = cbStub.cls.getMethod("asInterface", IBinder.class).invoke(null, raw);
-      Object service = stub.cls.getMethod("asInterface", IBinder.class).invoke(null, binder);
-      Method registerMethod = iface.cls.getMethod("registerCallback", cbIface.cls);
-      Method unregisterMethod = iface.cls.getMethod("unregisterCallback", cbIface.cls);
+      // The service only needs the callback's binder (asBinder), so a stand-in object of the
+      // callback type does, whatever the build stripped from the real Stub.
+      Object callback = callbackStandIn(cbIface, raw);
+      Object service = aidl.wrap(binder);
       try {
         registerMethod.invoke(service, callback);
       } catch (InvocationTargetException e) {
@@ -382,6 +457,47 @@ final class HanServices {
                 + cause, cause);
       }
       return new Listener(service, callback, unregisterMethod);
+    }
+
+    private static Method oneArgMethod(Class<?> iface, String name) {
+      for (Method m : iface.getMethods()) {
+        if (m.getName().equals(name) && m.getParameterCount() == 1) return m;
+      }
+      return null;
+    }
+
+    /** An object of the callback's interface type whose asBinder() is our own binder. */
+    private static Object callbackStandIn(Class<?> cbIface, IBinder raw) {
+      return java.lang.reflect.Proxy.newProxyInstance(
+          cbIface.getClassLoader(),
+          new Class<?>[] {cbIface},
+          (proxy, method, args) -> {
+            switch (method.getName()) {
+              case "asBinder":
+                return raw;
+              case "equals":
+                return args != null && args.length == 1 && proxy == args[0];
+              case "hashCode":
+                return System.identityHashCode(proxy);
+              case "toString":
+                return "BS6 Probe braille listener";
+              default:
+                // Never called here: HIMS calls the callback through its binder.
+                return defaultValue(method.getReturnType());
+            }
+          });
+    }
+
+    private static Object defaultValue(Class<?> type) {
+      if (type == boolean.class) return false;
+      if (type == int.class) return 0;
+      if (type == long.class) return 0L;
+      if (type == short.class) return (short) 0;
+      if (type == byte.class) return (byte) 0;
+      if (type == char.class) return (char) 0;
+      if (type == float.class) return 0f;
+      if (type == double.class) return 0d;
+      return null;
     }
 
     /** Removes the callback. Safe to call more than once, and from any thread. */
