@@ -39,6 +39,12 @@
                 android:text="Braille service test (read-only calls)" />
 
             <Button
+                android:id="@+id/exportframework"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Save HIMS framework files for analysis" />
+
+            <Button
                 android:id="@+id/keytest1"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />

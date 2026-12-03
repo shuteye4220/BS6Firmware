@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
   private Button save;
   private Button share;
   private Button services;
+  private Button export;
   private ArrayAdapter<String> adapter;
   private final List<String> report = new ArrayList<>();
   // The saved copy of the current report, so sharing doesn't save it twice.
@@ -73,6 +74,36 @@ public class MainActivity extends Activity {
     bindPreference(R.id.speak, KeyTestActivity.PREF_SPEAK);
     services = findViewById(R.id.servicetest);
     services.setOnClickListener(v -> runServiceTest());
+    export = findViewById(R.id.exportframework);
+    export.setOnClickListener(v -> runExport());
+  }
+
+  /** Finds and saves the framework files holding HIMS's interfaces; can take a minute. */
+  private void runExport() {
+    if (probing) return;
+    probing = true;
+    setBusy(true);
+    setStatus("Searching the framework files. This can take a minute.");
+    new Thread(
+            () -> {
+              List<String> result =
+                  FrameworkExport.run(
+                      getApplicationContext(), step -> runOnUiThread(() -> setStatus(step)));
+              runOnUiThread(
+                  () -> {
+                    probing = false;
+                    reportPrefix = "bs6-framework-scan";
+                    showReport(result, "Framework search done. What it found and saved is at the end of the list.");
+                  });
+            },
+            "framework-export")
+        .start();
+  }
+
+  private void setBusy(boolean busy) {
+    run.setEnabled(!busy);
+    services.setEnabled(!busy);
+    export.setEnabled(!busy);
   }
 
   private void bindPreference(int id, String key) {
@@ -103,8 +134,7 @@ public class MainActivity extends Activity {
   private void runServiceTest() {
     if (probing) return;
     probing = true;
-    run.setEnabled(false);
-    services.setEnabled(false);
+    setBusy(true);
     setStatus("Testing the braille services…");
     new Thread(
             () -> {
@@ -133,8 +163,7 @@ public class MainActivity extends Activity {
   private void runProbe() {
     if (probing) return;
     probing = true;
-    run.setEnabled(false);
-    services.setEnabled(false);
+    setBusy(true);
     save.setEnabled(false);
     share.setEnabled(false);
     setStatus("Probing…");
@@ -160,8 +189,7 @@ public class MainActivity extends Activity {
     savedUri = null;
     adapter.clear();
     adapter.addAll(result);
-    run.setEnabled(!probing);
-    services.setEnabled(!probing);
+    setBusy(probing);
     save.setEnabled(true);
     share.setEnabled(true);
     // Save straight away, so no report is lost when the next one replaces it on screen.

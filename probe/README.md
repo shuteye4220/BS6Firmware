@@ -116,6 +116,16 @@ This test finds out whether they accept calls. For each one it:
 
 Nothing is written to the braille cells or the LCD.
 
+## Framework export
+
+On the BS6 mini, HIMS's han_ service interfaces turned out to live in the system framework
+rather than in any app, and Android hides the non-public parts of framework classes from apps, so
+the braille service test can't see their methods. **Save HIMS framework files for analysis**
+reads the framework files (ordinary system files every app can read), finds the dex code that
+mentions `com/jawon/han`, and saves just those parts as `bs6-han-framework-….zip` in Downloads.
+Their method lists and numbers can then be read off the device, and matching interface
+definitions written into the probe. Nothing on the device is changed.
+
 ## Reports
 
 Every report and key test log is saved to **Downloads** as soon as it appears (named
