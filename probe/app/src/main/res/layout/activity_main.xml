@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The controls scroll in their own half of the screen, so none of them is ever pushed off the
+     bottom where a screen reader can't reach it; the report list has the other half. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -13,63 +15,76 @@
         android:text="Run probe and the key tests only look. The braille service test calls only read-only functions. Key test 4 asks before it does anything."
         android:textSize="18sp" />
 
-    <Button
-        android:id="@+id/run"
+    <ScrollView
+        android:id="@+id/controls"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Run probe" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-    <Button
-        android:id="@+id/save"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:enabled="false"
-        android:text="Save report to Downloads" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-    <Button
-        android:id="@+id/share"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:enabled="false"
-        android:text="Share report" />
+            <Button
+                android:id="@+id/run"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Run probe" />
 
-    <Button
-        android:id="@+id/keytest1"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+            <Button
+                android:id="@+id/servicetest"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Braille service test (read-only calls)" />
 
-    <Button
-        android:id="@+id/keytest2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+            <Button
+                android:id="@+id/keytest1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-    <Button
-        android:id="@+id/keytest3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+            <Button
+                android:id="@+id/keytest2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-    <Button
-        android:id="@+id/keytest4"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+            <Button
+                android:id="@+id/keytest3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-    <CheckBox
-        android:id="@+id/guide"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Guide me through key tests with spoken prompts" />
+            <Button
+                android:id="@+id/keytest4"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-    <CheckBox
-        android:id="@+id/speak"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Speak each key during key tests without the guide" />
+            <CheckBox
+                android:id="@+id/guide"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Guide me through key tests with spoken prompts" />
 
-    <Button
-        android:id="@+id/servicetest"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Braille service test (read-only calls)" />
+            <CheckBox
+                android:id="@+id/speak"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Speak each key during key tests without the guide" />
+
+            <Button
+                android:id="@+id/save"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:enabled="false"
+                android:text="Save report to Downloads" />
+
+            <Button
+                android:id="@+id/share"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:enabled="false"
+                android:text="Share report" />
+        </LinearLayout>
+    </ScrollView>
 
     <ListView
         android:id="@+id/lines"
