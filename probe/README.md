@@ -68,7 +68,18 @@ so the listener is never left registered.)
 
 Each key's chord is decoded from HIMS's scan code, which holds one bit per key in keyboard order
 (7 3 2 1 Space 4 5 6 8), and the guide says it back ("Got dpad right, from space dots 6"). The
-bits for Space and dots 1, 2, 3, 6 and 7 are confirmed; 4, 5 and 8 are guessed from the pattern.
+bits for Space and dots 1, 2, 3, 4, 6, 7 and 8 are confirmed; dot 5 is guessed from the pattern.
+
+### What the BS6 mini does (firmware R04_20230912, HIMS screen reader on)
+
+- **With a raw keyboard connection (key test 2)**, the HIMS braille keyboard sends real keys:
+  Space+1, 4, 3 and 6 are the arrows, dot 8 is Enter, dot 7 Backspace, Space+1-3 Home, and letters
+  and numbers are their keys. This is what a game window needs.
+- **Without one (key test 1)**, the screen reader keeps the arrows for its own navigation and turns
+  Enter into a click.
+- In both, Space+1-5 (e) and F4 arrive as Back from the system, F1 opens a BrailleSense menu, F2 is
+  an unnamed key (scan 0x80000), and Space+1-2, 4-5, 1-2-3, 4-5-6, 7-8, Space+7, Space+8, F3 and
+  the scroll keys don't reach the app.
 
 The HIMS screen reader keeps some chords for itself, Enter among them, and acts on the focused
 item instead of passing a key. The test area accepts those actions and logs them as "screen

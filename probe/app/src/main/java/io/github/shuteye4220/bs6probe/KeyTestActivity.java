@@ -68,8 +68,8 @@ public class KeyTestActivity extends Activity
   private static final long AWAY_MAX_MS = 10 * 60_000; // leaving for longer ends the test
 
   // How HIMS's injected key events carry the chord in their scan code, one bit per key, laid out
-  // like the keyboard: 7 3 2 1 Space 4 5 6 8. Seen on the BS6 mini: Space, dots 1 2 3 6 7. The
-  // bits for dots 4, 5 and 8 follow the same pattern but are unconfirmed.
+  // like the keyboard: 7 3 2 1 Space 4 5 6 8. Seen on the BS6 mini: Space and dots 1 2 3 4 6 7
+  // 8. The bit for dot 5 follows the same pattern but is unconfirmed. F2 is 0x80000.
   private static final int[] CHORD_BITS = {
     0x1000, 0x800, 0x400, 0x4000, 0x8000, 0x10000, 0x200, 0x20000,
   };
@@ -87,6 +87,7 @@ public class KeyTestActivity extends Activity
   private long lastBackUpMs;
   private boolean handedOver;
   private long awaySince; // 0 while the test is on screen
+  private ProbeView probeView;
   private TextToSpeech tts;
   private boolean ttsReady;
   private Coach coach;
@@ -117,6 +118,7 @@ public class KeyTestActivity extends Activity
     // A screen timeout would stop the activity and end the test early.
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     ProbeView view = new ProbeView(this, mode, guided);
+    probeView = view;
     setContentView(view);
     view.requestFocus();
     if (mode == 1 || mode == 2) {
@@ -158,8 +160,8 @@ public class KeyTestActivity extends Activity
     }
     log.add("Current keyboard: "
         + Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD));
-    log.add("Chords are decoded from HIMS's scan codes. Dots 4, 5 and 8 are decoded from a guessed"
-        + " pattern; a wrong guess shows as a chord that doesn't match what was pressed.");
+    log.add("Chords are decoded from HIMS's scan codes. Dot 5 is decoded from a guessed pattern; a"
+        + " wrong guess shows as a chord that doesn't match what was pressed.");
     log.add("\"screen reader action\" lines are commands the screen reader sent to the test area"
         + " instead of a key, such as a click for Enter.");
     headerEnd = log.size();
@@ -454,7 +456,27 @@ public class KeyTestActivity extends Activity
     handedOver = true;
     if (coach != null) coach.stop();
     stopListener();
+    closeKeyboardConnection();
     Results.put("bs6-keytest" + (mode + 1) + (guided ? "-guided" : ""), log);
+  }
+
+  /**
+   * Ends the keyboard session properly in modes 1 and 2: the test area stops being an editor, the
+   * keyboard is told to start over (with nothing to connect to) and is hidden. Without this the
+   * HIMS braille keyboard could be left in the raw mode the test asked for.
+   */
+  private void closeKeyboardConnection() {
+    if (probeView == null || !probeView.editor) return;
+    probeView.editor = false;
+    InputMethodManager imm = getSystemService(InputMethodManager.class);
+    if (imm == null) return;
+    try {
+      imm.restartInput(probeView);
+      imm.hideSoftInputFromWindow(probeView.getWindowToken(), 0);
+    } catch (RuntimeException e) {
+      // The window is already gone; Android ends the session itself.
+    }
+    mark(stamp() + " keyboard connection closed");
   }
 
   @Override
@@ -502,11 +524,14 @@ public class KeyTestActivity extends Activity
   private static final class ProbeView extends View {
     private final KeyTestActivity owner;
     private final int mode;
+    // Whether the test area offers a keyboard connection; false once the test ends.
+    boolean editor;
 
     ProbeView(KeyTestActivity owner, int mode, boolean guided) {
       super(owner);
       this.owner = owner;
       this.mode = mode;
+      this.editor = mode == 1 || mode == 2;
       setFocusable(true);
       setFocusableInTouchMode(true);
       setBackgroundColor(Color.rgb(20, 40, 60));
@@ -516,7 +541,7 @@ public class KeyTestActivity extends Activity
 
     @Override
     public boolean onCheckIsTextEditor() {
-      return mode == 1 || mode == 2;
+      return editor;
     }
 
     // Offer the actions a screen reader sends for Enter, long press and scrolling, so the test
@@ -549,7 +574,7 @@ public class KeyTestActivity extends Activity
 
     @Override
     public InputConnection onCreateInputConnection(EditorInfo out) {
-      if (mode != 1 && mode != 2) return null;
+      if (!editor) return null;
       out.inputType = mode == 1 ? InputType.TYPE_NULL
           : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
       out.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
@@ -623,6 +648,12 @@ public class KeyTestActivity extends Activity
     public boolean performPrivateCommand(String action, Bundle data) {
       owner.logIme("performPrivateCommand " + action, "private command");
       return true;
+    }
+
+    @Override
+    public void closeConnection() {
+      owner.logIme("closeConnection", null);
+      super.closeConnection();
     }
 
     @Override
