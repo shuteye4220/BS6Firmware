@@ -22,7 +22,13 @@ HIMS punts. Be specific:
 Does **not** cover (not GPL): MediaTek HALs, Wi‑Fi/modem/GPU firmware blobs, or
 HIMS's own braille app logic.
 
-## 2. Verify service reachability (decides the no‑root path)
+## 2. Verify service reachability (decides the no‑root path) — ANSWERED
+
+**Yes, reachable.** The han_ services live in the system framework and an ordinary app gets
+handles to all six from ServiceManager. The interfaces (with transaction numbers) are in
+[service-interfaces.md](service-interfaces.md). Whether each *method* is permitted is what the
+BS6 Probe braille service test now measures by calling the read-only getters.
+
 
 Open question from [service-interfaces.md](service-interfaces.md): are
 `IHanBrailleInputService` and `IDotPadLineInterface` callable by a non‑system
@@ -40,7 +46,15 @@ and `KeySender` (see [dotpad-accessory.md](dotpad-accessory.md)) to produce a
 byte‑level wire protocol for the external DotPad. Standard USB serial + an open
 transport library make this the most self‑contained Linux target.
 
-## 4. Find the built‑in 20‑cell display write path
+## 4. Find the built‑in 20‑cell display write path — ANSWERED
+
+**`han_cellout` (IHanCellOutService).** `printCell(String, boolean)` / `printCellDirect(byte[])`
+write to the built-in cells; `getTotalCellLine()` / `getCurrentCellLine()` read the layout. Not
+the external DotPad's `IDotPadLineInterface` after all. See
+[service-interfaces.md](service-interfaces.md).
+
+### Original note
+
 
 Trace how output reaches the internal cells (vs. the external DotPad): likely
 the scan‑chip / "Atlas" controller via a system service or a kernel node not yet
