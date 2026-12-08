@@ -26,6 +26,17 @@ final class Coach {
     }
   }
 
+  /** What a prompt produced: for the log, and to say back. */
+  static final class Result {
+    final String log;
+    final String spoken;
+
+    Result(String log, String spoken) {
+      this.log = log;
+      this.spoken = spoken;
+    }
+  }
+
   interface Host {
     /** Speaks text, replacing anything being spoken. Returns false if there's no speech. */
     boolean say(String text, String utteranceId);
@@ -35,6 +46,14 @@ final class Coach {
 
     /** All prompts are done; results has one line per prompt. */
     void onCoachFinished(List<String> results);
+
+    /**
+     * What prompt number index produced, in the host's own words; null for the guide's. left is
+     * true if the user was taken out of the test.
+     */
+    default Result describeResult(int index, boolean left) {
+      return null;
+    }
   }
 
   private static final String MAY_LEAVE =
@@ -104,6 +123,7 @@ final class Coach {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Host host;
   private final List<Prompt> prompts;
+  private final String outro;
   private final List<String> results = new ArrayList<>();
   private final Runnable advance = this::advance;
   private int index = -1;
@@ -116,8 +136,13 @@ final class Coach {
   private boolean paused; // the user left the test, for example by a key that opened a menu
 
   Coach(Host host, List<Prompt> prompts) {
+    this(host, prompts, "That's all. The test is done.");
+  }
+
+  Coach(Host host, List<Prompt> prompts, String outro) {
     this.host = host;
     this.prompts = prompts;
+    this.outro = outro;
   }
 
   void start(String intro) {
@@ -126,6 +151,15 @@ final class Coach {
 
   boolean isRunning() {
     return index >= 0 && !finished;
+  }
+
+  /** Whether a prompt has been spoken and is waiting for a press; {@link #index} says which. */
+  boolean isListening() {
+    return isRunning() && !paused && !speaking && index < prompts.size();
+  }
+
+  int index() {
+    return index;
   }
 
   /** Something arrived. brief is a few words to say back, or null for e.g. a key release. */
@@ -173,8 +207,10 @@ final class Coach {
     if (!isRunning() || !paused) return;
     paused = false;
     String what = firstThing == null ? "" : firstThing + ", then ";
-    results.add(prompts.get(index).label + ": " + what + "left the test (opened something else)");
-    host.mark("Result: " + what + "left the test (opened something else)");
+    Result own = host.describeResult(index, true);
+    String result = own != null ? own.log : what + "left the test (opened something else)";
+    results.add(prompts.get(index).label + ": " + result);
+    host.mark("Result: " + result);
     next("Welcome back. That key took you out of the test. ");
   }
 
@@ -183,7 +219,7 @@ final class Coach {
     if (index >= prompts.size()) {
       finished = true;
       handler.removeCallbacksAndMessages(null);
-      host.say(prefix + "That's all. The test is done.", "done");
+      host.say(prefix + outro, "done");
       host.onCoachFinished(new ArrayList<>(results));
       return;
     }
@@ -223,6 +259,11 @@ final class Coach {
     } else {
       result = "nothing arrived";
       spoken = "Nothing arrived. ";
+    }
+    Result own = host.describeResult(index, false);
+    if (own != null) {
+      result = own.log;
+      spoken = own.spoken;
     }
     results.add(prompts.get(index).label + ": " + result);
     host.mark("Result: " + result);

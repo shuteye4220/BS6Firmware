@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
-        android:text="Run probe and the key tests only look. The braille service test calls only read-only functions. Key test 4 asks before it does anything."
+        android:text="Run probe and the key tests only look. The braille service test calls only read-only functions. Key test 4 and the package name test ask before they do anything."
         android:textSize="18sp" />
 
     <ScrollView
@@ -63,6 +63,12 @@
                 android:id="@+id/keytest4"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/nametest"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Package name test (asks first)" />
 
             <CheckBox
                 android:id="@+id/guide"

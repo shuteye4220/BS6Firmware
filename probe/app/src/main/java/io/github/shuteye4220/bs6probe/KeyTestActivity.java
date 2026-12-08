@@ -73,7 +73,7 @@ public class KeyTestActivity extends Activity
     0x1000, 0x800, 0x400, 0x4000, 0x8000, 0x10000, 0x200, 0x20000,
   };
   private static final int SPACE_BIT = 0x2000;
-  private static final int ALL_CHORD_BITS = 0x3FE00;
+  static final int ALL_CHORD_BITS = 0x3FE00;
 
   private final List<String> log = new ArrayList<>();
   private final Handler main = new Handler(Looper.getMainLooper());
@@ -138,6 +138,16 @@ public class KeyTestActivity extends Activity
   /** What shapes key delivery: the device, its input devices, screen readers and keyboard. */
   private void header() {
     log.add("== Key test " + (mode + 1) + ": " + MODE_NAMES[mode] + (guided ? ", guided" : "") + " ==");
+    addEnvironment(this, log);
+    log.add("Chords are decoded from HIMS's scan codes.");
+    log.add("\"screen reader action\" lines are commands the screen reader sent to the test area"
+        + " instead of a key, such as a click for Enter.");
+    headerEnd = log.size();
+    log.add("== Events: seconds from start, how it arrived, details ==");
+  }
+
+  /** The date, the device, its input devices, screen readers and keyboard. */
+  static void addEnvironment(Context context, List<String> log) {
     log.add(new java.util.Date() + "");
     log.add(Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE
         + ", firmware " + Build.DISPLAY);
@@ -148,7 +158,7 @@ public class KeyTestActivity extends Activity
           id, d.getName(), d.getVendorId(), d.getProductId(), Probe.keyboardType(d.getKeyboardType()),
           d.isVirtual() ? ", virtual" : "", Probe.sources(d.getSources())));
     }
-    AccessibilityManager am = getSystemService(AccessibilityManager.class);
+    AccessibilityManager am = context.getSystemService(AccessibilityManager.class);
     if (am != null) {
       for (AccessibilityServiceInfo info :
           am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
@@ -158,12 +168,8 @@ public class KeyTestActivity extends Activity
       }
     }
     log.add("Current keyboard: "
-        + Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD));
-    log.add("Chords are decoded from HIMS's scan codes.");
-    log.add("\"screen reader action\" lines are commands the screen reader sent to the test area"
-        + " instead of a key, such as a click for Enter.");
-    headerEnd = log.size();
-    log.add("== Events: seconds from start, how it arrived, details ==");
+        + Settings.Secure.getString(
+            context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD));
   }
 
   // ---- Speech ----
@@ -246,7 +252,7 @@ public class KeyTestActivity extends Activity
   }
 
   void logKey(KeyEvent e, String via) {
-    mark(describe(e, via));
+    mark(describe(e, via, stamp()));
     boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
     String chord = chord(e);
     String brief = keyName(e.getKeyCode()) + (chord == null ? "" : ", from " + spokenChord(chord));
@@ -296,7 +302,7 @@ public class KeyTestActivity extends Activity
     return "a braille event of type " + m.group(1);
   }
 
-  private String describe(KeyEvent e, String via) {
+  static String describe(KeyEvent e, String via, String stamp) {
     InputDevice dev = e.getDevice();
     int ch = e.getUnicodeChar();
     String chText = ch > 0 && !Character.isISOControl(ch)
@@ -305,7 +311,7 @@ public class KeyTestActivity extends Activity
         : e.getAction() == KeyEvent.ACTION_UP ? "up" : "action " + e.getAction();
     return String.format(Locale.ROOT,
         "%s %s %s %s, scan %d, meta 0x%x, device %d %s, sources %s, repeat %d, flags 0x%x%s",
-        stamp(), via, action, KeyEvent.keyCodeToString(e.getKeyCode()), e.getScanCode(),
+        stamp, via, action, KeyEvent.keyCodeToString(e.getKeyCode()), e.getScanCode(),
         e.getMetaState(), e.getDeviceId(), dev == null ? "(none)" : dev.getName(),
         Probe.sources(e.getSource()), e.getRepeatCount(), e.getFlags(), chText)
         + (chord(e) == null ? "" : ", chord " + chord(e));
@@ -339,7 +345,7 @@ public class KeyTestActivity extends Activity
   }
 
   // Screen reader actions on the test area, by number.
-  private static String actionName(int action) {
+  static String actionName(int action) {
     switch (action) {
       case AccessibilityNodeInfo.ACTION_FOCUS: return "focus";
       case AccessibilityNodeInfo.ACTION_CLEAR_FOCUS: return "clear focus";
@@ -394,7 +400,7 @@ public class KeyTestActivity extends Activity
   }
 
   /** "DPAD UP" from KEYCODE_DPAD_UP, for speaking. */
-  private static String keyName(int keyCode) {
+  static String keyName(int keyCode) {
     String name = KeyEvent.keyCodeToString(keyCode);
     if (name.startsWith("KEYCODE_")) name = name.substring(8);
     return name.replace('_', ' ').toLowerCase(Locale.ROOT);

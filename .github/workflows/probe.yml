@@ -32,24 +32,26 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build APK
+      - name: Build both APKs
         run: gradle --no-daemon assembleDebug
 
-      - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk bs6-probe.apk
+      - name: Name the APKs
+        run: |
+          cp app/build/outputs/apk/normal/debug/app-normal-debug.apk bs6-probe.apk
+          cp app/build/outputs/apk/han/debug/app-han-debug.apk bs6-probe-renamed.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: bs6-probe
-          path: probe/bs6-probe.apk
+          path: probe/bs6-probe*.apk
 
-      # A fixed download link: .../releases/download/probe-latest/bs6-probe.apk
+      # Fixed download links: .../releases/download/probe-latest/bs6-probe.apk and bs6-probe-renamed.apk
       - name: Publish to the probe-latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete probe-latest --yes --cleanup-tag || true
-          gh release create probe-latest bs6-probe.apk \
+          gh release create probe-latest bs6-probe.apk bs6-probe-renamed.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "BS6 Probe (latest build)" \

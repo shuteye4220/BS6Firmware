@@ -9,7 +9,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="BS6 Probe"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 
@@ -26,5 +26,12 @@
             android:name=".KeyTestActivity"
             android:exported="false"
             android:label="Key test" />
+
+        <activity
+            android:name=".NameTestActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:label="Package name test"
+            android:launchMode="singleTop" />
     </application>
 </manifest>

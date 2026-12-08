@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The renamed build (com.extra.han.bs6probe) is only the package name test, and opens straight
+     into it: in an app with this name the screen reader may not work menus. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name=".MainActivity"
+            tools:node="remove" />
+        <activity
+            android:name=".KeyTestActivity"
+            tools:node="remove" />
+        <activity
+            android:name=".NameTestActivity"
+            android:exported="true"
+            android:label="BS6 Probe Renamed"
+            tools:replace="android:exported,android:label">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

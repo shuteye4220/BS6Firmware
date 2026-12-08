@@ -2,24 +2,17 @@ package io.github.shuteye4220.bs6probe;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.ListView;
 import android.widget.TextView;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 /** Runs the probe or a key test and lets the user read, save and share the report. */
 public class MainActivity extends Activity {
@@ -70,6 +63,7 @@ public class MainActivity extends Activity {
             else startActivity(KeyTestActivity.intent(this, mode));
           });
     }
+    findViewById(R.id.nametest).setOnClickListener(v -> confirmNameTest());
     bindPreference(R.id.guide, KeyTestActivity.PREF_GUIDE);
     bindPreference(R.id.speak, KeyTestActivity.PREF_SPEAK);
     services = findViewById(R.id.servicetest);
@@ -131,6 +125,22 @@ public class MainActivity extends Activity {
         .show();
   }
 
+  /** Part 2 takes the keys for itself, so say so, and how to get out, first. */
+  private void confirmNameTest() {
+    new AlertDialog.Builder(this)
+        .setTitle("Package name test")
+        .setMessage(
+            "This runs the same test as the BS6 Probe Renamed app, to compare the two. It's"
+                + " spoken throughout and takes about four minutes.\n\n"
+                + "In part 2 the probe takes the dots and Space for itself, so they do nothing"
+                + " else. The function keys always stay with the BrailleSense: press F4 three times"
+                + " quickly to stop. If the keys behave oddly afterwards, restart it by holding the"
+                + " power button.")
+        .setPositiveButton("Start", (d, w) -> startActivity(new Intent(this, NameTestActivity.class)))
+        .setNegativeButton("Cancel", null)
+        .show();
+  }
+
   private void runServiceTest() {
     if (probing) return;
     probing = true;
@@ -156,7 +166,7 @@ public class MainActivity extends Activity {
     List<String> keyLog = Results.take();
     if (keyLog != null) {
       reportPrefix = Results.name();
-      showReport(keyLog, "Key test finished. Its log is in the list below.");
+      showReport(keyLog, "Test finished. Its log is in the list below.");
     }
   }
 
@@ -215,29 +225,12 @@ public class MainActivity extends Activity {
 
   private Uri saveReport() {
     if (savedUri != null) return savedUri;
-    String name =
-        reportPrefix + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".txt";
-    ContentResolver resolver = getContentResolver();
-    ContentValues values = new ContentValues();
-    values.put(MediaStore.Downloads.DISPLAY_NAME, name);
-    values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
-    values.put(MediaStore.Downloads.IS_PENDING, 1);
-    Uri uri = null;
     try {
-      uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-      if (uri == null) throw new IllegalStateException("Downloads refused the file");
-      try (OutputStream out = resolver.openOutputStream(uri)) {
-        if (out == null) throw new IllegalStateException("couldn't write the file");
-        out.write(String.join("\n", report).concat("\n").getBytes(StandardCharsets.UTF_8));
-      }
-      values.clear();
-      values.put(MediaStore.Downloads.IS_PENDING, 0);
-      resolver.update(uri, values, null, null);
-      savedUri = uri;
-      savedName = name;
-      return uri;
-    } catch (Exception e) {
-      if (uri != null) resolver.delete(uri, null, null);
+      Reports.Saved saved = Reports.save(this, reportPrefix, report);
+      savedUri = saved.uri;
+      savedName = saved.name;
+      return savedUri;
+    } catch (IOException e) {
       setStatus("Couldn't save the report: " + e.getMessage());
       return null;
     }

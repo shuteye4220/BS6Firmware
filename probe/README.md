@@ -103,6 +103,34 @@ the BrailleSense should carry on as normal. It is removed when the test ends, an
 at the latest; Android also drops it if the probe closes. If the keys behave oddly
 afterwards, restart the BrailleSense by holding the power button.
 
+## Package name test
+
+On the BrailleSense 7, HIMS's screen reader is
+[reported](https://github.com/emassey0135/braillesense-sdk/blob/main/docs/DEVICE.md) to leave the
+braille keys alone in any app whose package name starts `com.extra.han.`. If the BS6 does the same,
+renaming VoxDeck could stop the screen reader acting on keys meant for a game. But it may also stop
+the screen reader working VoxDeck's menus, so the test checks both.
+
+The probe is built under two names, and the same test runs in each:
+
+- **BS6 Probe** (`io.github.shuteye4220.bs6probe`): press **Package name test**.
+- **BS6 Probe Renamed** (`com.extra.han.bs6probe`): opening it starts the test.
+  Download: https://github.com/shuteye4220/bs6firmware/releases/download/probe-latest/bs6-probe-renamed.apk
+
+It's spoken by the probe throughout, takes about four minutes, and saves `bs6-nametest-normal-…` or
+`bs6-nametest-renamed-…` to Downloads. F4 three times quickly stops it.
+
+| Part | What it does | What it shows |
+|---|---|---|
+| 1 | Ten keys, with the key callback answering "not handled", as VoxDeck does now | More keys left alone in the renamed app than the normal one: the name works. |
+| 2 | The same keys, answered "handled" | Keys taken by the probe alone in the **normal** app: VoxDeck can be fixed without renaming. |
+| 3 | Three ordinary buttons, no callback | The screen reader acts on them in the normal app but not the renamed one: renaming would break VoxDeck's menus. |
+
+The callback is registered only while the test is in front. It answers "handled" only in part 2,
+only for dots and Space, and for four minutes at most; the function keys and Space+1-3-5-6 always
+stay with the BrailleSense. The probe can't hear the screen reader, so note whether it read the
+buttons in part 3. Uninstall BS6 Probe Renamed when you're done.
+
 ## Braille service test
 
 The probe found that an ordinary app can look up the HIMS braille system services
@@ -139,8 +167,9 @@ Every report and key test log is saved to **Downloads** as soon as it appears (n
 Run probe and key tests 1 to 3 only look. The probe doesn't start services, open device nodes,
 change settings or use the network (it has no internet permission); asking a connected service for
 its interface name is the furthest it goes. The key tests swallow every key while they run, so no
-press does anything. The braille service test calls only read-only methods, as above, and key test
-4 registers and removes one key callback after asking you.
+press does anything. The braille service test calls only read-only methods, as above. Key test 4 and
+the package name test register and remove one key callback; BS6 Probe asks you first, and opening BS6
+Probe Renamed starts its test.
 
 ## Signing
 

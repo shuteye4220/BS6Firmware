@@ -24,7 +24,7 @@ import java.util.function.Consumer;
  * Those are the argument-free getters (get.../is.../check...); every method that writes, controls
  * hardware or takes arguments is in a separate "other methods" list that is shown but NEVER
  * transacted. {@link Listener} is the one thing that changes state: it calls registerCallback and
- * always calls unregisterCallback to undo it.
+ * always calls unregisterCallback to undo it, and answers keys "handled" only if asked to.
  */
 final class HanServices {
 
@@ -348,6 +348,14 @@ final class HanServices {
   // ---- The raw key listener ----
 
   /**
+   * Decides whether to answer a key "handled". Called on a binder thread as each key arrives, so it
+   * must be quick. chord is 0 if the event carries none.
+   */
+  interface KeyTaker {
+    boolean shouldTake(int type, int chord);
+  }
+
+  /**
    * Registers a callback with han_brailleinput so raw Perkins key events come to this app too, and
    * removes it again on {@link #close}. Events arrive on the main thread.
    */
@@ -370,13 +378,24 @@ final class HanServices {
         Consumer<String> onEvent,
         Consumer<String> log)
         throws Exception {
+      return register(context, main, onEvent, log, null);
+    }
+
+    /** As above, answering "handled" for the keys taker chooses; none if it's null. */
+    static Listener register(
+        Context context,
+        android.os.Handler main,
+        Consumer<String> onEvent,
+        Consumer<String> log,
+        KeyTaker taker)
+        throws Exception {
       IBinder binder = service(BRAILLE_INPUT.name);
       if (binder == null) throw new IllegalStateException(BRAILLE_INPUT.name + " isn't available");
       String descriptor = binder.getInterfaceDescriptor();
       log.accept("Service " + descriptor + ", registerCallback is number " + REGISTER_CALLBACK
           + ", onResponse is number " + ON_RESPONSE + " (from the device's framework).");
 
-      RawCallback cb = new RawCallback(main, onEvent);
+      RawCallback cb = new RawCallback(main, onEvent, taker);
       Parcel data = Parcel.obtain();
       Parcel reply = Parcel.obtain();
       try {
@@ -420,15 +439,18 @@ final class HanServices {
 
   /**
    * Receives onResponse(int, int, String) from the input service. It answers false, meaning
-   * "not handled here", so the BrailleSense carries on as normal.
+   * "not handled here", so the BrailleSense carries on as normal, unless a {@link KeyTaker} says to
+   * answer true.
    */
   private static final class RawCallback extends Binder {
     private final android.os.Handler main;
     private final Consumer<String> onEvent;
+    private final KeyTaker taker;
 
-    RawCallback(android.os.Handler main, Consumer<String> onEvent) {
+    RawCallback(android.os.Handler main, Consumer<String> onEvent, KeyTaker taker) {
       this.main = main;
       this.onEvent = onEvent;
+      this.taker = taker;
       attachInterface(null, CALLBACK_DESCRIPTOR);
     }
 
@@ -437,18 +459,21 @@ final class HanServices {
         throws RemoteException {
       if (code == ON_RESPONSE) {
         String event;
+        boolean taken = false;
         try {
           data.enforceInterface(CALLBACK_DESCRIPTOR);
           int a = data.readInt();
           int b = data.readInt();
           String text = data.readString();
+          taken = taker != null && taker.shouldTake(a, chordOf(text));
           event =
               String.format(
                   Locale.ROOT,
                   "onResponse(%d, 0x%x, %s)",
                   a,
                   b,
-                  text == null ? "null" : "\"" + text + "\"");
+                  text == null ? "null" : "\"" + text + "\"")
+                  + (taken ? ", answered handled" : "");
         } catch (RuntimeException e) {
           event = "onResponse that couldn't be read: " + e;
         }
@@ -456,11 +481,23 @@ final class HanServices {
         main.post(() -> onEvent.accept(delivered));
         if (reply != null) {
           reply.writeNoException();
-          reply.writeInt(0); // the method returns boolean; 0 is false, "not handled here"
+          reply.writeInt(taken ? 1 : 0); // boolean: whether it was handled here
         }
         return true;
       }
       return super.onTransact(code, data, reply, flags);
+    }
+
+    /** The chord bitmask in a key event's text, "keycode meta chord"; 0 if there is none. */
+    private static int chordOf(String text) {
+      if (text == null) return 0;
+      String[] parts = text.trim().split(" ");
+      if (parts.length < 3) return 0;
+      try {
+        return Integer.parseInt(parts[2]);
+      } catch (NumberFormatException e) {
+        return 0;
+      }
     }
   }
 }

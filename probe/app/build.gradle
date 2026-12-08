@@ -17,6 +17,21 @@ android {
         versionName "0.1.${buildNumber}"
     }
 
+    // The same probe under two package names, to find out whether HIMS's screen reader treats an app
+    // named com.extra.han.* differently. Both install side by side.
+    flavorDimensions 'name'
+    productFlavors {
+        normal {
+            dimension 'name'
+            manifestPlaceholders = [appLabel: 'BS6 Probe']
+        }
+        han {
+            dimension 'name'
+            applicationId 'com.extra.han.bs6probe'
+            manifestPlaceholders = [appLabel: 'BS6 Probe Renamed']
+        }
+    }
+
     // A fixed, public key that is only for this probe, so every build has the same
     // signature and updates install without uninstalling first. It protects nothing.
     signingConfigs {
